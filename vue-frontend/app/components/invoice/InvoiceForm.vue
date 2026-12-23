@@ -25,7 +25,7 @@ const {
     generateInvoiceNumber,
     validateInvoiceNumber,
 } = defineProps<{
-    onSubmit: (invoice: InvoiceEditDto) => Promise<void>,
+    onSubmit: (invoice: InvoiceEditDto) => unknown,
     invoice: InvoiceEditDto,
     businesses: BusinessDto[],
     customers: CustomerDto[],
@@ -95,6 +95,8 @@ const initialValues = ref<InvoiceEditDto>({
 watch(() => invoice, (newVal) => initialValues.value = { ...newVal });
 
 const newEntity = !invoice.id;
+const editMode = ref<boolean>(newEntity);
+const isSubmitting = ref<boolean>(false);
 
 const handleInvoiceSubmit: SubmissionHandler = async (values) => {
     const _values = (values as InvoiceEditDto);
@@ -106,7 +108,15 @@ const handleInvoiceSubmit: SubmissionHandler = async (values) => {
     dto.shouldSaveBusiness = _values.shouldSaveBusiness ?? false;
     if (dto.customerId === BLANKUUID) dto.customerId = null;
     if (dto.businessId === BLANKUUID) dto.businessId = null;
-    await onSubmit(dto);
+    isSubmitting.value = true;
+    try {
+        const result = await onSubmit(dto);
+        if (!newEntity && result !== false) {
+            editMode.value = false;
+        }
+    } finally {
+        isSubmitting.value = false;
+    }
 }
 
 async function duplicateInvoice() {
@@ -181,8 +191,6 @@ async function onGenerate(date: string, setFieldValue: SetFieldValues<string>) {
     const result = await generateInvoiceNumber(date)
     setFieldValue('invoiceNumber', result);
 }
-
-const editMode = ref<boolean>(newEntity);
 
 // ====================================================================================================================
 // Invoice Items ======================================================================================================
@@ -645,8 +653,8 @@ async function deleteInvoice() {
                 </div>
 
                 <UFieldGroup v-if="editMode" class="w-full" orientation="vertical">
-                    <UButton type="submit" block :disabled="l.isLoading()" :loading="l.isLoading()">
-                        <UIcon v-if="!l.isLoading()" name="i-lucide-save" />
+                    <UButton type="submit" block :disabled="isSubmitting" :loading="isSubmitting">
+                        <UIcon v-if="!isSubmitting" name="i-lucide-save" />
                         Save
                     </UButton>
                     <UButton type="button" block color="neutral" variant="outline"

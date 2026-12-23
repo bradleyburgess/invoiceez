@@ -38,7 +38,6 @@ let initialValues: BusinessEditDto = {
 const onDestroy = async () => { navigateTo('/businesses'); }
 
 const onSubmit: SubmissionHandler = async (values, actions) => {
-    l.setLoading();
     const _values: BusinessEditDto = (values as BusinessEditDto);
     const dto: BusinessEditDto = { ..._values }
     const { data } = await api.createBusiness(dto);
@@ -48,7 +47,6 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
             description: data.message?.toString(),
             color: 'error',
             close: true,
-            'onUpdate:open': (open: boolean) => { if (!open) l.setIdle(); },
         })
 
         if (data.formErrors) {
@@ -56,17 +54,14 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
                 actions.setFieldError(key as keyof BusinessEditDto, data.formErrors![key]);
             });
         }
+        return false;
     }
-    else {
-        businessEditDto.name = values.name;
-        initialValues = { ..._values }
-        editMode.value = false;
-        toast.add({ title: 'Business Created Successfully', color: 'success' })
-        l.setIdle();
-        await navigateTo(`/businesses/${data.data?.id}`);
-        return;
-    }
-    l.setIdle();
+    businessEditDto.name = values.name;
+    initialValues = { ..._values }
+    editMode.value = false;
+    toast.add({ title: 'Business Created Successfully', color: 'success' })
+    await navigateTo(`/businesses/${data.data?.id}`);
+    return true;
 };
 l.setIdle();
 </script>

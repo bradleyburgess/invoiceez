@@ -64,7 +64,6 @@ const initialValues: InvoiceEditDto = {
 };
 
 async function onSubmit(invoice: InvoiceEditDto) {
-    l.setLoading();
     const { data: response } = await api.invoices.createInvoice(invoice);
     if (response.code != ApiResponseCode.Ok) {
         toast.add({
@@ -72,13 +71,12 @@ async function onSubmit(invoice: InvoiceEditDto) {
             description: response.message?.toString(),
             color: 'error',
             close: true,
-            'onUpdate:open': (open: boolean) => { if (!open) l.setIdle(); },
         })
-        return;
+        return false;
     }
-    l.setIdle();
-    navigateTo(`/invoices/${response.data?.id ?? ''}`);
     toast.add({ title: 'Invoice created successfully!', color: 'success' });
+    await navigateTo(`/invoices/${response.data?.id ?? ''}`);
+    return true;
 }
 
 

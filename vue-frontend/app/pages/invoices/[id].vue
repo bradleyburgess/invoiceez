@@ -44,7 +44,6 @@ const { data: customersData } = await useAsyncData('customers-list', async () =>
 const initialValues = ref<InvoiceEditDto>({ ...invoice });
 
 async function onSubmit(invoice: InvoiceEditDto) {
-    l.setLoading();
     const { data: response } = await api.invoices.updateInvoice(invoice.id!, invoice);
     if (response.code != ApiResponseCode.Ok) {
         toast.add({
@@ -52,13 +51,12 @@ async function onSubmit(invoice: InvoiceEditDto) {
             description: response.message?.toString(),
             color: 'error',
             close: true,
-            'onUpdate:open': (open: boolean) => { if (!open) l.setIdle(); },
         })
-        return;
+        return false;
     }
-    l.setIdle();
     initialValues.value = { ...response!.data! };
     toast.add({ title: 'Invoice updated successfully!', color: 'success' });
+    return true;
 }
 
 l.setIdle();

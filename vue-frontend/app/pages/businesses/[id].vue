@@ -44,7 +44,7 @@ const businessEditDto: BusinessEditDto = reactive({
     defaultPaymentInstructions: businessData?.value?.defaultPaymentInstructions,
 })
 
-let initialValues: BusinessEditDto = {
+const initialValues = ref<BusinessEditDto>({
     name: businessEditDto.name,
     tagline: businessEditDto.tagline,
     address: businessEditDto.address,
@@ -52,7 +52,8 @@ let initialValues: BusinessEditDto = {
     phone: businessEditDto.phone,
     website: businessEditDto.website,
     defaultCurrency: businessEditDto.defaultCurrency,
-}
+    defaultPaymentInstructions: businessEditDto.defaultPaymentInstructions,
+});
 
 const onDestroy = async () => {
     l.setLoading();
@@ -61,7 +62,6 @@ const onDestroy = async () => {
 }
 
 const onSubmit: SubmissionHandler = async (values, actions) => {
-    l.setLoading();
     const _values = (values as BusinessEditDto);
     const dto: BusinessEditDto = { ...businessEditDto, ..._values }
     const { data } = await api.updateBusiness(dto.id!, dto);
@@ -71,7 +71,6 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
             description: data.message?.toString(),
             color: 'error',
             close: true,
-            'onUpdate:open': (open: boolean) => { if (!open) l.setIdle(); },
         })
 
         if (data.formErrors) {
@@ -79,14 +78,13 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
                 actions.setFieldError(key as keyof BusinessEditDto, data.formErrors![key]);
             });
         }
+        return false;
     }
-    else {
-        businessEditDto.name = values.name;
-        initialValues = { ..._values }
-        editMode.value = false;
-        toast.add({ title: 'Business Updated Successfully', color: 'success' })
-    }
-    l.setIdle();
+    Object.assign(businessEditDto, dto);
+    initialValues.value = { ...dto };
+    editMode.value = false;
+    toast.add({ title: 'Business Updated Successfully', color: 'success' })
+    return true;
 };
 l.setIdle();
 </script>

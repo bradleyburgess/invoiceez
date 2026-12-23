@@ -22,8 +22,6 @@ const currencyItems = Currencies.map((currency) => ({
     value: currency.code,
 }));
 
-const l = useLoading();
-
 const { onSubmit, onDestroy, initialValues, newEntity } = defineProps<{
     onSubmit: SubmissionHandler,
     onDestroy: () => Promise<void>,
@@ -32,11 +30,24 @@ const { onSubmit, onDestroy, initialValues, newEntity } = defineProps<{
 }>();
 
 const editMode = ref<boolean>(newEntity ? true : false);
+const isSubmitting = ref<boolean>(false);
+
+const handleSubmit: SubmissionHandler = async (values, actions) => {
+    isSubmitting.value = true;
+    try {
+        const result = await onSubmit(values, actions);
+        if (!newEntity && result !== false) {
+            editMode.value = false;
+        }
+    } finally {
+        isSubmitting.value = false;
+    }
+};
 </script>
 
 <template>
     <Form v-slot="{ resetForm }" class="h-full flex items-center justify-center" :initial-values="initialValues"
-        :validation-schema="formSchema" @submit="onSubmit">
+        :validation-schema="formSchema" @submit="handleSubmit">
         <UCard class="w-full max-w-md mx-auto">
             <template #header>
                 <div class="flex justify-between items-center gap-2">
@@ -125,8 +136,8 @@ const editMode = ref<boolean>(newEntity ? true : false);
                     </UFormField>
                 </Field>
 
-                <UButton v-if="editMode" type="submit" block :loading="l.isLoading()">
-                    <UIcon v-if="!l.isLoading()" name="i-lucide-save" />
+                <UButton v-if="editMode" type="submit" block :disabled="isSubmitting" :loading="isSubmitting">
+                    <UIcon v-if="!isSubmitting" name="i-lucide-save" />
                     Save
                 </UButton>
             </div>

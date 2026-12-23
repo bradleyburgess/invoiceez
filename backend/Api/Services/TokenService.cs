@@ -19,6 +19,7 @@ public class TokenService : ITokenService
     private readonly SymmetricSecurityKey _key;
 
     private const string AllowedChars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+    public const string SecurityStampClaim = "security_stamp";
 
     public TokenService(
         AppDbContext dbContext,
@@ -43,6 +44,7 @@ public class TokenService : ITokenService
                 new(ClaimTypes.NameIdentifier, user.Id.ToString()),
                 new(ClaimTypes.Email, user.Email!),
                 new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
+                new(SecurityStampClaim, user.SecurityStamp ?? string.Empty),
             };
 
         var creds = new SigningCredentials(_key, SecurityAlgorithms.HmacSha512Signature);
@@ -103,6 +105,22 @@ public class TokenService : ITokenService
         await _dbContext.SaveChangesAsync();
     }
 
+    public async Task RevokeAllRefreshTokensAsync(Guid userId)
+    {
+        var tokens = await _dbContext.RefreshTokens
+            .Where(rt => rt.UserId == userId && !rt.IsRevoked)
+            .ToListAsync();
+        if (tokens.Count == 0)
+        {
+            return;
+        }
+        foreach (var token in tokens)
+        {
+            token.IsRevoked = true;
+        }
+        await _dbContext.SaveChangesAsync();
+    }
+
     private static string GenerateAlphanumericToken(int length = 64)
     {
         var bytes = new byte[length];
@@ -125,4 +143,5 @@ public interface ITokenService
     Task<RefreshTokenDto> CreateRefreshToken(User user);
     Task<RefreshToken?> GetRefreshTokenAsync(string token);
     Task RevokeRefreshTokenAsync(RefreshToken token);
+    Task RevokeAllRefreshTokensAsync(Guid userId);
 }

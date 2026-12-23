@@ -20,6 +20,7 @@ public class AccountController(
     AppDbContext dbContext,
     IUserContextService userContextService,
     UserManager<User> userManager,
+    ITokenService tokenService,
     ILogger<AccountController> logger
 ) : ControllerBase
 {
@@ -104,14 +105,24 @@ public class AccountController(
                     }
                 }
             }
-            return ApiResponse<object>.Fail(
+            return BadRequest(ApiResponse<object>.Fail(
                 ApiResponseCode.ValidationError,
-                null,
+                "Validation Errors",
                 errors
-            );
+            ));
         }
 
+        await tokenService.RevokeAllRefreshTokensAsync(user.Id);
+        DeleteRefreshTokenCookie();
         logger.LogInformation("Password changed for user {UserId}", user.Id);
         return Ok(ApiResponse<object>.Ok("Password changed successfully"));
+    }
+
+    private void DeleteRefreshTokenCookie()
+    {
+        if (Request.Cookies.ContainsKey("RefreshToken"))
+        {
+            Response.Cookies.Delete("RefreshToken");
+        }
     }
 }

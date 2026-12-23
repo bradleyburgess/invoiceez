@@ -1,4 +1,7 @@
+using System.Security.Claims;
 using System.Text;
+using Api.Services;
+using Logic.Models;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -50,6 +53,27 @@ public static class AuthServiceExtensions
                 ValidAudience = configuration["Jwt:Audience"],
                 IssuerSigningKey = new SymmetricSecurityKey(
                     Encoding.UTF8.GetBytes(configuration["Jwt:Key"]!))
+            };
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = async context =>
+                {
+                    var userId = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+                    var securityStamp = context.Principal?.FindFirstValue(TokenService.SecurityStampClaim);
+                    if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(securityStamp))
+                    {
+                        context.Fail("Invalid token");
+                        return;
+                    }
+
+                    var userManager = context.HttpContext.RequestServices
+                        .GetRequiredService<UserManager<User>>();
+                    var user = await userManager.FindByIdAsync(userId);
+                    if (user == null || user.SecurityStamp != securityStamp)
+                    {
+                        context.Fail("Token has been revoked");
+                    }
+                }
             };
         });
         return services;

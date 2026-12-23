@@ -20,6 +20,11 @@ const userMenuItems = computed(() => [
         disabled: true,
     }],
     [{
+        label: "Account",
+        icon: "i-lucide-user",
+        onSelect: () => navigateTo('/account'),
+    }],
+    [{
         label: colorMode.value === "dark" ? "Light Mode" : "Dark Mode",
         icon: colorMode.value === "dark" ? "i-lucide-sun" : "i-lucide-moon",
         onSelect: onThemeChange,

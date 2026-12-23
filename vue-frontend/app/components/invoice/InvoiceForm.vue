@@ -382,7 +382,7 @@ async function deleteInvoice() {
 <template>
     <UForm ref="formRef" :state="state" :schema="formSchema" class="h-full flex justify-center"
         @submit="handleInvoiceSubmit">
-        <UCard class="w-full max-w-md mx-auto">
+        <UCard class="w-full max-w-md lg:max-w-5xl mx-auto">
             <template #header>
                 <div class="flex justify-between items-center gap-2">
                     <h2 class="font-semibold text-highlighted">
@@ -422,238 +422,259 @@ async function deleteInvoice() {
             </template>
 
             <div class="space-y-5">
-                <UFormField label="Business" name="businessId">
-                    <USelect v-model="state.businessId" :items="businessItems" :disabled="!editMode"
-                        placeholder="Select the business of the invoice" class="w-full"
-                        @update:model-value="onBusinessChange" />
-                </UFormField>
+                <div class="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:gap-8">
+                    <div class="contents lg:block lg:space-y-5">
+                        <div class="space-y-5 order-1">
+                            <UFormField label="Business" name="businessId">
+                                <USelect v-model="state.businessId" :items="businessItems" :disabled="!editMode"
+                                    placeholder="Select the business of the invoice" class="w-full"
+                                    @update:model-value="onBusinessChange" />
+                            </UFormField>
 
-                <UFormField label="Business Name" name="businessName">
-                    <UInput v-model="state.businessName" placeholder="Enter business name" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
+                            <UFormField label="Business Name" name="businessName">
+                                <UInput v-model="state.businessName" placeholder="Enter business name" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
 
-                <UFormField label="Business Tagline" name="businessTagline">
-                    <UInput v-model="state.businessTagline" placeholder="Enter business tagline" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
+                            <UFormField label="Business Tagline" name="businessTagline">
+                                <UInput v-model="state.businessTagline" placeholder="Enter business tagline" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
 
-                <UFormField label="Business Email" name="businessEmail">
-                    <UInput v-model="state.businessEmail" placeholder="Enter business email" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
+                            <UFormField label="Business Email" name="businessEmail">
+                                <UInput v-model="state.businessEmail" placeholder="Enter business email" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
 
-                <UFormField label="Business Phone" name="businessPhone">
-                    <UInput v-model="state.businessPhone" placeholder="Enter business phone" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
+                            <UFormField label="Business Phone" name="businessPhone">
+                                <UInput v-model="state.businessPhone" placeholder="Enter business phone" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
 
-                <UFormField label="Business Website" name="businessWebsite">
-                    <UInput v-model="state.businessWebsite" placeholder="Enter business website" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
+                            <UFormField label="Business Website" name="businessWebsite">
+                                <UInput v-model="state.businessWebsite" placeholder="Enter business website" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
 
-                <UFormField label="Business Address" name="businessAddress">
-                    <UTextarea v-model="state.businessAddress" class="w-full" placeholder="Enter business address"
-                        :disabled="!editMode" />
-                </UFormField>
+                            <UFormField label="Business Address" name="businessAddress">
+                                <UTextarea v-model="state.businessAddress" class="w-full" placeholder="Enter business address"
+                                    :disabled="!editMode" />
+                            </UFormField>
 
-                <UFormField v-if="editMode" name="shouldSaveBusiness">
-                    <UCheckbox :model-value="Boolean(state.shouldSaveBusiness)"
-                        :disabled="!editMode || shouldUpdateBusinessCheckboxDisabled"
-                        @update:model-value="(value) => { state.shouldSaveBusiness = Boolean(value) }">
-                        <template #label>
-                            <span :class="{ 'text-muted': shouldUpdateBusinessCheckboxDisabled }">Save Business</span>
-                        </template>
-                        <template #description>
-                            This will create new business or update an existing business with new details.
-                        </template>
-                    </UCheckbox>
-                </UFormField>
+                            <UFormField v-if="editMode" name="shouldSaveBusiness">
+                                <UCheckbox :model-value="Boolean(state.shouldSaveBusiness)"
+                                    :disabled="!editMode || shouldUpdateBusinessCheckboxDisabled"
+                                    @update:model-value="(value) => { state.shouldSaveBusiness = Boolean(value) }">
+                                    <template #label>
+                                        <span :class="{ 'text-muted': shouldUpdateBusinessCheckboxDisabled }">Save Business</span>
+                                    </template>
+                                    <template #description>
+                                        This will create new business or update an existing business with new details.
+                                    </template>
+                                </UCheckbox>
+                            </UFormField>
 
-                <UFormField label="Currency" name="currency">
-                    <USelect v-model="state.currency" :items="currencyItems" :disabled="!editMode"
-                        placeholder="Select a currency for the invoice" class="w-full" />
-                </UFormField>
+                            <UFormField label="Currency" name="currency">
+                                <USelect v-model="state.currency" :items="currencyItems" :disabled="!editMode"
+                                    placeholder="Select a currency for the invoice" class="w-full" />
+                            </UFormField>
+                        </div>
 
-                <div class="flex justify-between gap-4">
-                    <UFormField label="Invoice Date" name="invoiceDate">
-                        <UPopover>
-                            <UButton type="button" color="neutral" variant="outline" :disabled="!editMode"
-                                class="w-[240px] justify-start">
-                                {{ displayDate(state.invoiceDate) }}
-                                <UIcon name="i-lucide-calendar" class="ms-auto size-4" />
-                            </UButton>
-                            <template #content>
-                                <UCalendar v-model:placeholder="datePlaceholder" :min-value="getMinCalendarValue()"
-                                    :max-value="getMaxCalendarValue()"
-                                    :model-value="state.invoiceDate ? parseDate(state.invoiceDate) : undefined"
-                                    calendar-label="Invoice date" initial-focus :week-starts-on="1"
-                                    :prevent-deselect="true"
-                                    @update:model-value="(value) => { state.invoiceDate = value ? value.toString() : '' }" />
+                        <div class="space-y-5 order-4">
+                            <UFormField label="Payment Instructions" name="paymentInstructions">
+                                <UTextarea v-model="state.paymentInstructions" class="w-full" placeholder="Enter payment instructions"
+                                    :disabled="!editMode" />
+                            </UFormField>
+                        </div>
+                    </div>
+
+                    <div class="contents lg:block lg:space-y-5">
+                        <div class="space-y-5 order-2">
+                            <div class="flex justify-between gap-4">
+                                <UFormField label="Invoice Date" name="invoiceDate">
+                                    <UPopover>
+                                        <UButton type="button" color="neutral" variant="outline" :disabled="!editMode"
+                                            class="w-[240px] justify-start">
+                                            {{ displayDate(state.invoiceDate) }}
+                                            <UIcon name="i-lucide-calendar" class="ms-auto size-4" />
+                                        </UButton>
+                                        <template #content>
+                                            <UCalendar v-model:placeholder="datePlaceholder" :min-value="getMinCalendarValue()"
+                                                :max-value="getMaxCalendarValue()"
+                                                :model-value="state.invoiceDate ? parseDate(state.invoiceDate) : undefined"
+                                                calendar-label="Invoice date" initial-focus :week-starts-on="1"
+                                                :prevent-deselect="true"
+                                                @update:model-value="(value) => { state.invoiceDate = value ? value.toString() : '' }" />
+                                        </template>
+                                    </UPopover>
+                                </UFormField>
+
+                                <UFormField v-if="!newEntity" label="Paid" name="paymentStatus">
+                                    <USwitch :disabled="!editMode"
+                                        :model-value="state.paymentStatus === InvoicePaymentStatus.Paid"
+                                        @update:model-value="(value) => { state.paymentStatus = value ? InvoicePaymentStatus.Paid : InvoicePaymentStatus.Unpaid }" />
+                                </UFormField>
+                            </div>
+                        </div>
+
+                        <div class="space-y-5 order-3">
+                            <UFormField label="Invoice Number" name="invoiceNumber">
+                                <div class="flex gap-4 items-start">
+                                    <UInput v-model="state.invoiceNumber" placeholder="Enter the invoice number" :disabled="!editMode"
+                                        class="flex-1" />
+                                    <UButton v-if="editMode" type="button" @click="onGenerate">
+                                        <UIcon name="i-lucide-refresh-cw" />
+                                        Generate
+                                    </UButton>
+                                </div>
+                            </UFormField>
+                        </div>
+
+                        <USeparator class="hidden lg:block" />
+
+                        <div class="space-y-5 order-6">
+                            <UFormField label="Customer" name="customerId">
+                                <USelect v-model="state.customerId" :items="customerItems" :disabled="!editMode"
+                                    placeholder="Select a saved customer for the invoice" class="w-full"
+                                    @update:model-value="onCustomerChange" />
+                            </UFormField>
+
+                            <UFormField label="Customer Name" name="customerName">
+                                <UInput v-model="state.customerName" placeholder="Enter customer name" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
+
+                            <UFormField label="Customer Email" name="customerEmail">
+                                <UInput v-model="state.customerEmail" placeholder="Enter customer email" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
+
+                            <UFormField label="Customer Phone" name="customerPhone">
+                                <UInput v-model="state.customerPhone" placeholder="Enter customer phone" :disabled="!editMode"
+                                    class="w-full" />
+                            </UFormField>
+
+                            <UFormField label="Customer Address" name="customerAddress">
+                                <UTextarea v-model="state.customerAddress" class="w-full" placeholder="Enter customer address"
+                                    :disabled="!editMode" />
+                            </UFormField>
+
+                            <UFormField v-if="editMode" name="shouldSaveCustomer">
+                                <UCheckbox :model-value="Boolean(state.shouldSaveCustomer)"
+                                    @update:model-value="(value) => { state.shouldSaveCustomer = Boolean(value) }">
+                                    <template #label>Save Customer</template>
+                                    <template #description>
+                                        This will create new customers or update existing customers with new details.
+                                    </template>
+                                </UCheckbox>
+                            </UFormField>
+                        </div>
+                    </div>
+
+                    <USeparator class="order-5 lg:hidden" />
+                    <USeparator class="order-7 lg:hidden" />
+
+                    <div class="space-y-5 order-8">
+                        <h2 class="text-lg font-bold">Invoice Items</h2>
+                        <VueDraggable v-model="itemsRef" :animation="150" handle=".item-drag-handle" :disabled="!editMode"
+                            tag="div" class="flex flex-col gap-2" role="list">
+                            <div v-for="(it, idx) in itemsRef" :key="`item_${it.id}`"
+                                class="flex items-center gap-2 rounded-md border border-default p-3">
+                                <button v-if="editMode" type="button"
+                                    class="item-drag-handle cursor-grab active:cursor-grabbing text-muted hover:text-default touch-none shrink-0"
+                                    aria-label="Drag to reorder">
+                                    <UIcon name="i-lucide-grip-vertical" class="size-4" />
+                                </button>
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-medium">{{ it.description }}</div>
+                                    <div class="text-sm text-muted">{{ makeItemText(it) }}</div>
+                                </div>
+                                <div v-if="editMode" class="flex items-center gap-1">
+                                    <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-pencil"
+                                        aria-label="Edit" @click="openItemDialog(idx)" />
+                                    <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-copy"
+                                        aria-label="Duplicate Item" @click="duplicateItem(idx)" />
+                                    <UButton size="sm" square color="error" variant="soft" icon="i-lucide-trash"
+                                        aria-label="Remove" @click="removeItem(idx)" />
+                                </div>
+                            </div>
+                        </VueDraggable>
+                        <UModal v-model:open="itemDialogOpen" :title="`${editItemIndex != null ? 'Edit' : 'Add'} Item`">
+                            <template #body>
+                                <UForm v-if="editItem" :state="itemFormState" :schema="itemFormSchema" class="space-y-5"
+                                    @submit="handleItemDialogSubmit">
+                                    <UFormField label="Description" name="description">
+                                        <UInput v-model="itemFormState.description" autofocus placeholder="Enter item description"
+                                            class="w-full" />
+                                    </UFormField>
+                                    <UFormField label="Quantity" name="quantity">
+                                        <UInput v-model="itemFormState.quantity" type="number" placeholder="Enter item quantity"
+                                            class="w-full" />
+                                    </UFormField>
+                                    <UFormField label="Rate" name="rate">
+                                        <UInput v-model="itemFormState.rate" type="number"
+                                            placeholder="Enter item rate / unit price" class="w-full" />
+                                    </UFormField>
+                                    <UButton type="submit" block>
+                                        <UIcon name="i-lucide-save" /> Save
+                                    </UButton>
+                                </UForm>
                             </template>
-                        </UPopover>
-                    </UFormField>
-
-                    <UFormField v-if="!newEntity" label="Paid" name="paymentStatus">
-                        <USwitch :disabled="!editMode"
-                            :model-value="state.paymentStatus === InvoicePaymentStatus.Paid"
-                            @update:model-value="(value) => { state.paymentStatus = value ? InvoicePaymentStatus.Paid : InvoicePaymentStatus.Unpaid }" />
-                    </UFormField>
-                </div>
-
-                <UFormField label="Invoice Number" name="invoiceNumber">
-                    <div class="flex gap-4 items-start">
-                        <UInput v-model="state.invoiceNumber" placeholder="Enter the invoice number" :disabled="!editMode"
-                            class="flex-1" />
-                        <UButton v-if="editMode" type="button" @click="onGenerate">
-                            <UIcon name="i-lucide-refresh-cw" />
-                            Generate
+                        </UModal>
+                        <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
+                            @click="openItemDialog(null)">
+                            <UIcon name="i-lucide-plus" /> Add Item
                         </UButton>
                     </div>
-                </UFormField>
 
-                <UFormField label="Payment Instructions" name="paymentInstructions">
-                    <UTextarea v-model="state.paymentInstructions" class="w-full" placeholder="Enter payment instructions"
-                        :disabled="!editMode" />
-                </UFormField>
-
-                <USeparator />
-
-                <UFormField label="Customer" name="customerId">
-                    <USelect v-model="state.customerId" :items="customerItems" :disabled="!editMode"
-                        placeholder="Select a saved customer for the invoice" class="w-full"
-                        @update:model-value="onCustomerChange" />
-                </UFormField>
-
-                <UFormField label="Customer Name" name="customerName">
-                    <UInput v-model="state.customerName" placeholder="Enter customer name" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
-
-                <UFormField label="Customer Email" name="customerEmail">
-                    <UInput v-model="state.customerEmail" placeholder="Enter customer email" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
-
-                <UFormField label="Customer Phone" name="customerPhone">
-                    <UInput v-model="state.customerPhone" placeholder="Enter customer phone" :disabled="!editMode"
-                        class="w-full" />
-                </UFormField>
-
-                <UFormField label="Customer Address" name="customerAddress">
-                    <UTextarea v-model="state.customerAddress" class="w-full" placeholder="Enter customer address"
-                        :disabled="!editMode" />
-                </UFormField>
-
-                <UFormField v-if="editMode" name="shouldSaveCustomer">
-                    <UCheckbox :model-value="Boolean(state.shouldSaveCustomer)"
-                        @update:model-value="(value) => { state.shouldSaveCustomer = Boolean(value) }">
-                        <template #label>Save Customer</template>
-                        <template #description>
-                            This will create new customers or update existing customers with new details.
-                        </template>
-                    </UCheckbox>
-                </UFormField>
-
-                <USeparator />
-
-                <h2 class="text-lg font-bold">Invoice Items</h2>
-                <VueDraggable v-model="itemsRef" :animation="150" handle=".item-drag-handle" :disabled="!editMode"
-                    tag="div" class="flex flex-col gap-2" role="list">
-                    <div v-for="(it, idx) in itemsRef" :key="`item_${it.id}`"
-                        class="flex items-center gap-2 rounded-md border border-default p-3">
-                        <button v-if="editMode" type="button"
-                            class="item-drag-handle cursor-grab active:cursor-grabbing text-muted hover:text-default touch-none shrink-0"
-                            aria-label="Drag to reorder">
-                            <UIcon name="i-lucide-grip-vertical" class="size-4" />
-                        </button>
-                        <div class="min-w-0 flex-1">
-                            <div class="text-sm font-medium">{{ it.description }}</div>
-                            <div class="text-sm text-muted">{{ makeItemText(it) }}</div>
+                    <div class="space-y-5 order-9">
+                        <h2 class="text-lg font-bold">Invoice Discounts</h2>
+                        <div class="flex flex-col gap-2">
+                            <div v-for="(it, idx) in discountsRef" :key="`discount_${it.id}`"
+                                class="flex items-center gap-2 rounded-md border border-default p-3">
+                                <div class="min-w-0 flex-1">
+                                    <div class="text-sm font-medium">{{ it.description }}</div>
+                                    <div class="text-sm text-muted">{{ makeDiscountText(it) }}</div>
+                                </div>
+                                <div v-if="editMode" class="flex items-center gap-1">
+                                    <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-pencil"
+                                        aria-label="Edit" @click="openDiscountDialog(idx)" />
+                                    <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-copy"
+                                        aria-label="Duplicate Discount" @click="duplicateDiscount(idx)" />
+                                    <UButton size="sm" square color="error" variant="soft" icon="i-lucide-trash"
+                                        aria-label="Remove" @click="removeDiscount(idx)" />
+                                </div>
+                            </div>
                         </div>
-                        <div v-if="editMode" class="flex items-center gap-1">
-                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-pencil"
-                                aria-label="Edit" @click="openItemDialog(idx)" />
-                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-copy"
-                                aria-label="Duplicate Item" @click="duplicateItem(idx)" />
-                            <UButton size="sm" square color="error" variant="soft" icon="i-lucide-trash"
-                                aria-label="Remove" @click="removeItem(idx)" />
-                        </div>
-                    </div>
-                </VueDraggable>
-                <UModal v-model:open="itemDialogOpen" :title="`${editItemIndex != null ? 'Edit' : 'Add'} Item`">
-                    <template #body>
-                        <UForm v-if="editItem" :state="itemFormState" :schema="itemFormSchema" class="space-y-5"
-                            @submit="handleItemDialogSubmit">
-                            <UFormField label="Description" name="description">
-                                <UInput v-model="itemFormState.description" autofocus placeholder="Enter item description"
-                                    class="w-full" />
-                            </UFormField>
-                            <UFormField label="Quantity" name="quantity">
-                                <UInput v-model="itemFormState.quantity" type="number" placeholder="Enter item quantity"
-                                    class="w-full" />
-                            </UFormField>
-                            <UFormField label="Rate" name="rate">
-                                <UInput v-model="itemFormState.rate" type="number"
-                                    placeholder="Enter item rate / unit price" class="w-full" />
-                            </UFormField>
-                            <UButton type="submit" block>
-                                <UIcon name="i-lucide-save" /> Save
-                            </UButton>
-                        </UForm>
-                    </template>
-                </UModal>
-                <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
-                    @click="openItemDialog(null)">
-                    <UIcon name="i-lucide-plus" /> Add Item
-                </UButton>
-
-                <h2 class="text-lg font-bold">Invoice Discounts</h2>
-                <div class="flex flex-col gap-2">
-                    <div v-for="(it, idx) in discountsRef" :key="`discount_${it.id}`"
-                        class="flex items-center gap-2 rounded-md border border-default p-3">
-                        <div class="min-w-0 flex-1">
-                            <div class="text-sm font-medium">{{ it.description }}</div>
-                            <div class="text-sm text-muted">{{ makeDiscountText(it) }}</div>
-                        </div>
-                        <div v-if="editMode" class="flex items-center gap-1">
-                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-pencil"
-                                aria-label="Edit" @click="openDiscountDialog(idx)" />
-                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-copy"
-                                aria-label="Duplicate Discount" @click="duplicateDiscount(idx)" />
-                            <UButton size="sm" square color="error" variant="soft" icon="i-lucide-trash"
-                                aria-label="Remove" @click="removeDiscount(idx)" />
-                        </div>
+                        <UModal v-model:open="discountDialogOpen"
+                            :title="`${editDiscountIndex != null ? 'Edit' : 'Add'} Discount`">
+                            <template #body>
+                                <UForm v-if="editDiscount" :state="discountFormState" :schema="discountFormSchema"
+                                    class="space-y-5" @submit="handleDiscountDialogSubmit">
+                                    <UFormField label="Description" name="description">
+                                        <UInput v-model="discountFormState.description" autofocus
+                                            placeholder="Enter discount description" class="w-full" />
+                                    </UFormField>
+                                    <UFormField label="Amount" name="amount">
+                                        <UInput v-model="discountFormState.amount" type="number"
+                                            placeholder="Enter discount amount" class="w-full" />
+                                    </UFormField>
+                                    <UFormField label="Type" name="type">
+                                        <USelect v-model="discountFormState.type" :items="discountTypeItems"
+                                            placeholder="Select a discount type" class="w-full" />
+                                    </UFormField>
+                                    <UButton type="submit" block>
+                                        <UIcon name="i-lucide-save" /> Save
+                                    </UButton>
+                                </UForm>
+                            </template>
+                        </UModal>
+                        <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
+                            @click="openDiscountDialog(null)">
+                            <UIcon name="i-lucide-plus" /> Add Discount
+                        </UButton>
                     </div>
                 </div>
-                <UModal v-model:open="discountDialogOpen"
-                    :title="`${editDiscountIndex != null ? 'Edit' : 'Add'} Discount`">
-                    <template #body>
-                        <UForm v-if="editDiscount" :state="discountFormState" :schema="discountFormSchema"
-                            class="space-y-5" @submit="handleDiscountDialogSubmit">
-                            <UFormField label="Description" name="description">
-                                <UInput v-model="discountFormState.description" autofocus
-                                    placeholder="Enter discount description" class="w-full" />
-                            </UFormField>
-                            <UFormField label="Amount" name="amount">
-                                <UInput v-model="discountFormState.amount" type="number"
-                                    placeholder="Enter discount amount" class="w-full" />
-                            </UFormField>
-                            <UFormField label="Type" name="type">
-                                <USelect v-model="discountFormState.type" :items="discountTypeItems"
-                                    placeholder="Select a discount type" class="w-full" />
-                            </UFormField>
-                            <UButton type="submit" block>
-                                <UIcon name="i-lucide-save" /> Save
-                            </UButton>
-                        </UForm>
-                    </template>
-                </UModal>
-                <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
-                    @click="openDiscountDialog(null)">
-                    <UIcon name="i-lucide-plus" /> Add Discount
-                </UButton>
 
                 <USeparator />
 

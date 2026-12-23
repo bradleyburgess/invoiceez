@@ -1,3 +1,3 @@
 <template>
-    <Badge class="bg-green-400">Paid</Badge>
+    <UBadge color="success">Paid</UBadge>
 </template>

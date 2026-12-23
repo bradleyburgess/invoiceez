@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import * as z from "zod";
 import { toTypedSchema } from '@vee-validate/zod';
+import { Field, Form } from 'vee-validate'
 import type { SubmissionHandler } from 'vee-validate'
 import { emailSchema } from "~/lib/schemas";
 import type { BusinessEditDto } from "~/api-client";
-import { Pencil, Save, Trash2, Undo } from "lucide-vue-next";
 
 const formSchema = toTypedSchema(z.object({
     name: z.string().min(1, "Required").max(128, "Name must be less than 128 characters"),
@@ -15,6 +15,11 @@ const formSchema = toTypedSchema(z.object({
     website: z.string().max(128, "Website must be less than 128 characters").nullish(),
     defaultCurrency: z.enum(["USD", "EUR", "ZAR"]),
     defaultPaymentInstructions: z.string().nullish(),
+}));
+
+const currencyItems = Currencies.map((currency) => ({
+    label: `${currency.code} - ${currency.display}`,
+    value: currency.code,
 }));
 
 const l = useLoading();
@@ -32,164 +37,99 @@ const editMode = ref<boolean>(newEntity ? true : false);
 <template>
     <Form v-slot="{ resetForm }" class="h-full flex items-center justify-center" :initial-values="initialValues"
         :validation-schema="formSchema" @submit="onSubmit">
-        <Card class="w-full max-w-md mx-auto">
-            <CardHeader class="flex justify-between items-center">
-                <CardTitle>
-                    <span v-if="newEntity">New Business</span>
-                    <span v-if="editMode && !newEntity">Edit </span>
-                    <span v-if="!newEntity">{{ initialValues.name }}</span>
-                </CardTitle>
-                <div class="space-x-2">
-                    <AlertDialog>
-                        <AlertDialogTrigger as-child>
-                            <Button type="button" size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
+        <UCard class="w-full max-w-md mx-auto">
+            <template #header>
+                <div class="flex justify-between items-center gap-2">
+                    <h2 class="font-semibold text-highlighted">
+                        <span v-if="newEntity">New Business</span>
+                        <span v-if="editMode && !newEntity">Edit </span>
+                        <span v-if="!newEntity">{{ initialValues.name }}</span>
+                    </h2>
+                    <div class="flex gap-2">
+                        <ConfirmDialog :title="`${getDestructiveWord(newEntity, true)} Business`"
+                            :description="`Are you sure you want to ${getDestructiveWord(newEntity)} this business?`"
+                            :confirm-label="getDestructiveWord(newEntity, true)" @confirm="onDestroy()">
+                            <UButton type="button" color="neutral" variant="outline" square
                                 :aria-label="`${getDestructiveWord(newEntity, true)} Business`">
-                                <Trash2 />
-                            </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>{{ getDestructiveWord(newEntity, true) }} Business</AlertDialogTitle>
-                                <AlertDialogDescription>Are you sure you want to {{ getDestructiveWord(newEntity) }}
-                                    this business?
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel class="cursor-pointer">Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                    class="cursor-pointer bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60"
-                                    @click="onDestroy()">
-                                    <Trash2 /> {{ getDestructiveWord(newEntity, true) }}
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-                    <template v-if="editMode && !newEntity">
-                        <Button size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
+                                <UIcon name="i-lucide-trash-2" />
+                            </UButton>
+                        </ConfirmDialog>
+                        <UButton v-if="editMode && !newEntity" type="button" color="neutral" variant="outline" square
                             aria-label="Cancel Edit"
                             @click="() => { resetForm({ values: initialValues }); editMode = false }">
-                            <Undo />
-                        </Button>
-                    </template>
-                    <template v-if="!newEntity && !editMode">
-                        <Button size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
+                            <UIcon name="i-lucide-undo" />
+                        </UButton>
+                        <UButton v-if="!newEntity && !editMode" type="button" color="neutral" variant="outline" square
                             aria-label="Edit Business" @click="editMode = true">
-                            <Pencil />
-                        </Button>
-                    </template>
+                            <UIcon name="i-lucide-pencil" />
+                        </UButton>
+                    </div>
                 </div>
-            </CardHeader>
-            <CardContent class="space-y-6">
-                <FormField v-slot="{ componentField }" name="name">
-                    <FormItem>
-                        <FormLabel>Name</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter your business name"
-                                :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+            </template>
 
-                <FormField v-slot="{ componentField }" name="tagline">
-                    <FormItem>
-                        <FormLabel>Tagline</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter your business tagline"
-                                :disabled="!editMode" />
-                        </FormControl>
-                        <FormDescription>Optional</FormDescription>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+            <div class="space-y-5">
+                <Field v-slot="{ field, errorMessage }" name="name">
+                    <UFormField label="Name" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter your business name" :disabled="!editMode"
+                            class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="defaultCurrency">
-                    <FormItem>
-                        <FormLabel>Default Currency</FormLabel>
-                        <Select :disabled="!editMode" v-bind="componentField">
-                            <FormControl>
-                                <SelectTrigger class="w-full">
-                                    <SelectValue placeholder="Select a default currency for the business" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                <SelectGroup>
-                                    <SelectItem v-for="currency in Currencies" :key="`currency_${currency.code}`"
-                                        :value="currency.code">
-                                        {{ `${currency.code} - ${currency.display}` }}
-                                    </SelectItem>
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="tagline">
+                    <UFormField label="Tagline" :error="errorMessage" help="Optional">
+                        <UInput v-bind="field" placeholder="Enter your business tagline" :disabled="!editMode"
+                            class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="address">
-                    <FormItem>
-                        <FormLabel>Address</FormLabel>
-                        <FormControl>
-                            <Textarea class="resize-none" v-bind="componentField"
-                                placeholder="Enter your business address" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ componentField, errorMessage }" name="defaultCurrency">
+                    <UFormField label="Default Currency" :error="errorMessage">
+                        <USelect v-bind="componentField" :items="currencyItems" :disabled="!editMode"
+                            placeholder="Select a default currency for the business" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="email">
-                    <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter your business email"
-                                :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="address">
+                    <UFormField label="Address" :error="errorMessage">
+                        <UTextarea v-bind="field" class="w-full" placeholder="Enter your business address"
+                            :disabled="!editMode" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="phone">
-                    <FormItem>
-                        <FormLabel>Phone</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter your business phone"
-                                :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="email">
+                    <UFormField label="Email" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter your business email" :disabled="!editMode"
+                            class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="website">
-                    <FormItem>
-                        <FormLabel>Website</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter your business website"
-                                :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="phone">
+                    <UFormField label="Phone" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter your business phone" :disabled="!editMode"
+                            class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="defaultPaymentInstructions">
-                    <FormItem>
-                        <FormLabel>Default Payment Instructions</FormLabel>
-                        <FormControl>
-                            <Textarea class="resize-none h-25" v-bind="componentField"
-                                placeholder="Enter your default payment instructions" :disabled="!editMode" />
-                        </FormControl>
-                        <FormDescription>You can include bank information, PayPal, etc.</FormDescription>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="website">
+                    <UFormField label="Website" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter your business website" :disabled="!editMode"
+                            class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <div v-if="editMode" class="grid">
-                    <Button type="submit" class="cursor-pointer" :disabled="l.isLoading()">
-                        <Spinner v-if="l.isLoading()" />
-                        <Save v-else />
-                        Save
-                    </Button>
-                </div>
-            </CardContent>
-        </Card>
+                <Field v-slot="{ field, errorMessage }" name="defaultPaymentInstructions">
+                    <UFormField label="Default Payment Instructions" :error="errorMessage"
+                        help="You can include bank information, PayPal, etc.">
+                        <UTextarea v-bind="field" class="w-full" placeholder="Enter your default payment instructions"
+                            :disabled="!editMode" />
+                    </UFormField>
+                </Field>
+
+                <UButton v-if="editMode" type="submit" block :loading="l.isLoading()">
+                    <UIcon v-if="!l.isLoading()" name="i-lucide-save" />
+                    Save
+                </UButton>
+            </div>
+        </UCard>
     </Form>
-
 </template>

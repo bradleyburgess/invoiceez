@@ -1,25 +1,13 @@
-import tailwindcss from "@tailwindcss/vite";
 import { version } from "./package.json";
 
 export default defineNuxtConfig({
   ssr: false,
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
-  modules: ["@nuxt/eslint", "shadcn-nuxt", "@nuxtjs/color-mode"],
+  modules: ["@nuxt/eslint", "@nuxt/ui"],
   css: ["~/assets/css/tailwind.css"],
-  vite: {
-    plugins: [tailwindcss()],
-  },
-  shadcn: {
-    /**
-     * Prefix for all the imported component
-     */
-    prefix: "",
-    /**
-     * Directory that the component lives in.
-     * @default "./app/components/ui"
-     */
-    componentDir: "./app/components/ui",
+  ui: {
+    fonts: false,
   },
   colorMode: {
     preference: "dark", // default

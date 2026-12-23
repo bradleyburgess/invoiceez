@@ -1,3 +1,3 @@
 <template>
-    <Badge class="bg-rose-400">Unpaid</Badge>
+    <UBadge color="error">Unpaid</UBadge>
 </template>

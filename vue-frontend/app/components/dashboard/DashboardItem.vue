@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ChevronRight } from "lucide-vue-next";
 import type { FunctionalComponent } from "vue";
 const { link, title, badge = null } = defineProps<{
     title: string,
@@ -8,20 +7,18 @@ const { link, title, badge = null } = defineProps<{
 }>();
 </script>
 <template>
-    <Item class="transition-colors, hover:bg-secondary cursor-pointer" @click="() => navigateTo(link)">
-        <ItemContent>
-            <ItemTitle>
-                <NuxtLink :to="link">
+    <div class="flex items-center gap-3 rounded-md p-3 transition-colors hover:bg-elevated cursor-pointer" @click="() => navigateTo(link)">
+        <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 text-sm font-medium">
+                <NuxtLink :to="link" class="hover:underline" @click.stop>
                     {{ title }}
                 </NuxtLink>
                 <component :is="badge" v-if="badge" />
-            </ItemTitle>
-            <ItemDescription>
+            </div>
+            <div class="text-sm text-muted">
                 <slot name="description" />
-            </ItemDescription>
-        </ItemContent>
-        <ItemActions>
-            <ChevronRight class="text-zinc-300" :size="20" />
-        </ItemActions>
-    </Item>
+            </div>
+        </div>
+        <UIcon name="i-lucide-chevron-right" class="size-5 text-muted" />
+    </div>
 </template>

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ClipboardList, Plus } from "lucide-vue-next"
 import { InvoicePaymentStatus, type InvoiceSummaryDto } from "~/api-client";
 import PaidBadge from "~/components/PaidBadge.vue";
 import UnpaidBadge from "~/components/UnpaidBadge.vue";
@@ -35,81 +34,63 @@ l.setIdle();
         <SpacedColumn>
             <PageTitle>Dashboard</PageTitle>
             <div class="flex flex-wrap justify-center items-start gap-12">
-                <Card class="w-full max-w-md">
-                    <CardHeader>
-                        <CardTitle class="text-lg">Your Businesses</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div v-if="numBusinesses > 0">
-                            <DashboardItem v-for="business in businesses" :key="business.id"
-                                :title="business.name ?? ''" :link="`/businesses/${business.id}`">
-                                <template #description>{{ business.email }}</template>
-                            </DashboardItem>
-                        </div>
-                        <div v-else>
-                            <p>You do not have any businesses yet.</p>
-                        </div>
-                    </CardContent>
-                    <CardFooter>
-                        <ButtonGroup class="w-full">
-                            <Button v-if="numBusinesses > 0" variant="outline" class="flex-1 cursor-pointer"
-                                @click="navigateTo('/businesses')">
-                                <ClipboardList />
-                                <NuxtLink to="/businesses">
-                                    Manage Businesses
-                                </NuxtLink>
-                            </Button>
-                            <Button variant="outline" class="cursor-pointer flex-1"
-                                @click="navigateTo('/businesses/new')">
-                                <Plus />
-                                <NuxtLink to="/businesses/new">
-                                    Add Business
-                                </NuxtLink>
-                            </Button>
-                        </ButtonGroup>
-                    </CardFooter>
-                </Card>
-                <Card class="w-full max-w-md">
-                    <CardHeader>
-                        <CardTitle class="text-lg">Your Recent Invoices</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div v-if="numInvoices > 0">
-                            <DashboardItem v-for="invoice in invoices" :key="invoice.id"
-                                :title="`${invoice.invoiceNumber}`" :link="`/invoices/${invoice.id}`"
-                                :badge="getInvoiceBadge(invoice)">
-                                <template #description>
-                                    {{ invoice.customerName }}
-                                    <InlineSeparator />
-                                    {{ dateString(invoice.invoiceDate) }}
-                                    <InlineSeparator />
-                                    {{ c.format(invoice.totalAmount ?? 0, invoice.currency) }}
-                                </template>
-                            </DashboardItem>
-                        </div>
-                        <div v-else>
-                            <p>You do not have any invoices yet.</p>
-                        </div>
-                    </CardContent>
-                    <CardFooter>
-                        <ButtonGroup class="w-full">
-                            <Button v-if="numInvoices > 0" variant="outline" class="flex-1 cursor-pointer"
-                                @click="navigateTo('/invoices')">
-                                <ClipboardList />
-                                <NuxtLink to="/invoices">
-                                    Manage Invoices
-                                </NuxtLink>
-                            </Button>
-                            <Button variant="outline" class="cursor-pointer flex-1"
-                                @click="navigateTo('/invoices/new')">
-                                <Plus />
-                                <NuxtLink to="/invoices/new">
-                                    Add Invoice
-                                </NuxtLink>
-                            </Button>
-                        </ButtonGroup>
-                    </CardFooter>
-                </Card>
+                <UCard class="w-full max-w-md">
+                    <template #header>
+                        <h2 class="text-lg font-semibold">Your Businesses</h2>
+                    </template>
+                    <div v-if="numBusinesses > 0" class="space-y-1">
+                        <DashboardItem v-for="business in businesses" :key="business.id"
+                            :title="business.name ?? ''" :link="`/businesses/${business.id}`">
+                            <template #description>{{ business.email }}</template>
+                        </DashboardItem>
+                    </div>
+                    <p v-else>You do not have any businesses yet.</p>
+                    <template #footer>
+                        <UFieldGroup class="w-full">
+                            <UButton v-if="numBusinesses > 0" color="neutral" variant="outline" class="flex-1"
+                                to="/businesses">
+                                <UIcon name="i-lucide-clipboard-list" />
+                                Manage Businesses
+                            </UButton>
+                            <UButton color="neutral" variant="outline" class="flex-1" to="/businesses/new">
+                                <UIcon name="i-lucide-plus" />
+                                Add Business
+                            </UButton>
+                        </UFieldGroup>
+                    </template>
+                </UCard>
+                <UCard class="w-full max-w-md">
+                    <template #header>
+                        <h2 class="text-lg font-semibold">Your Recent Invoices</h2>
+                    </template>
+                    <div v-if="numInvoices > 0" class="space-y-1">
+                        <DashboardItem v-for="invoice in invoices" :key="invoice.id"
+                            :title="`${invoice.invoiceNumber}`" :link="`/invoices/${invoice.id}`"
+                            :badge="getInvoiceBadge(invoice)">
+                            <template #description>
+                                {{ invoice.customerName }}
+                                <InlineSeparator />
+                                {{ dateString(invoice.invoiceDate) }}
+                                <InlineSeparator />
+                                {{ c.format(invoice.totalAmount ?? 0, invoice.currency) }}
+                            </template>
+                        </DashboardItem>
+                    </div>
+                    <p v-else>You do not have any invoices yet.</p>
+                    <template #footer>
+                        <UFieldGroup class="w-full">
+                            <UButton v-if="numInvoices > 0" color="neutral" variant="outline" class="flex-1"
+                                to="/invoices">
+                                <UIcon name="i-lucide-clipboard-list" />
+                                Manage Invoices
+                            </UButton>
+                            <UButton color="neutral" variant="outline" class="flex-1" to="/invoices/new">
+                                <UIcon name="i-lucide-plus" />
+                                Add Invoice
+                            </UButton>
+                        </UFieldGroup>
+                    </template>
+                </UCard>
             </div>
         </SpacedColumn>
     </AppContainer>

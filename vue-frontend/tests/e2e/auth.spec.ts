@@ -22,7 +22,7 @@ test("failed login stays on the page and displays the server error", async ({ pa
   await page.getByLabel("Password").fill("wrong-password");
   await page.getByRole("button", { name: "Login" }).click();
 
-  await expect(page.getByText("Invalid email or password")).toBeVisible();
+  await expect(page.getByText("Invalid email or password", { exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/auth\/login/);
 });
 
@@ -30,7 +30,7 @@ test("navigation, theme switching, and logout work", async ({ page }) => {
   await mockApi(page, { authenticated: true });
   await page.goto("/");
 
-  await page.getByRole("link", { name: "Manage Invoices" }).click();
+  await page.getByRole("link", { name: "Invoices", exact: true }).click();
   await expect(page).toHaveURL(/\/invoices$/);
   await expect(page.getByText("INV-1001")).toBeVisible();
 

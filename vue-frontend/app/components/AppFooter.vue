@@ -6,7 +6,7 @@ const { appVersion } = useRuntimeConfig().public;
 <template>
     <footer>
         <div class="container mx-auto px-2 py-6">
-            <p class="text-zinc-400 text-sm text-center">
+            <p class="text-muted text-sm text-center">
                 Copyright © {{ year }} Invoiceez <InlineSeparator /> v{{ appVersion }}
             </p>
         </div>

@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import { LogOut, Moon, Sun } from "lucide-vue-next"
 import { getUserDisplayName, getUserInitials } from "~/lib/utils";
-import { navigationMenuTriggerStyle } from "@/components/ui/navigation-menu";
 
 const colorMode = useColorMode()
 
@@ -9,6 +7,28 @@ const auth = useAuth();
 const user = auth.getCurrentUser();
 const displayName = getUserDisplayName(user!);
 const initials = getUserInitials(user!);
+
+const navigationItems = [
+    { label: "Businesses", to: "/businesses" },
+    { label: "Invoices", to: "/invoices" },
+];
+
+const userMenuItems = computed(() => [
+    [{
+        label: `Logged in as ${displayName}`,
+        disabled: true,
+    }],
+    [{
+        label: colorMode.value === "dark" ? "Light Mode" : "Dark Mode",
+        icon: colorMode.value === "dark" ? "i-lucide-sun" : "i-lucide-moon",
+        onSelect: onThemeChange,
+    }],
+    [{
+        label: "Log out",
+        icon: "i-lucide-log-out",
+        onSelect: onLogout,
+    }],
+]);
 
 async function onLogout() {
     await auth.logout();
@@ -30,55 +50,13 @@ function onThemeChange() {
                             <InvoiceezLogo />
                         </NuxtLink>
                     </div>
-                    <div class="flex gap-2">
-                        <NavigationMenu>
-                            <NavigationMenuList>
-                                <NavigationMenuItem>
-                                    <NuxtLink v-slot="{ isActive, href, navigate }" to="/businesses" custom>
-                                        <NavigationMenuLink :active="isActive" :href
-                                            :class="navigationMenuTriggerStyle()" @click="navigate">
-                                            Businesses
-                                        </NavigationMenuLink>
-                                    </NuxtLink>
-                                </NavigationMenuItem>
-                                <NavigationMenuItem>
-                                    <NuxtLink v-slot="{ isActive, href, navigate }" to="/invoices" custom>
-                                        <NavigationMenuLink :active="isActive" :href
-                                            :class="navigationMenuTriggerStyle()" @click="navigate">
-                                            Invoices
-                                        </NavigationMenuLink>
-                                    </NuxtLink>
-                                </NavigationMenuItem>
-                            </NavigationMenuList>
-                        </NavigationMenu>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger>
-                                <div class="cursor-pointer">
-                                    <Avatar>
-                                        <AvatarFallback>{{ initials }}</AvatarFallback>
-                                    </Avatar>
-                                </div>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" class="w-56">
-                                <DropdownMenuLabel class="font-normal">
-                                    <div class="flex flex-col space-y-1">
-                                        <p class="text-sm font-medium leading-none">Logged in as {{ displayName }}</p>
-                                    </div>
-                                </DropdownMenuLabel>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem @click="onThemeChange">
-                                    <Sun v-if="colorMode.value === 'dark'" class="mr-2 h-4 w-4" />
-                                    <Moon v-else class="mr-2 h-4 w-4" />
-                                    <span v-if="colorMode.value === 'dark'">Light Mode</span>
-                                    <span v-else>Dark Mode</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem @click="onLogout">
-                                    <LogOut class="mr-2 h-4 w-4" />
-                                    <span>Log out</span>
-                                </DropdownMenuItem>
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                    <div class="flex gap-2 items-center">
+                        <UNavigationMenu :items="navigationItems" />
+                        <UDropdownMenu :items="userMenuItems" :content="{ align: 'end' }">
+                            <UButton color="neutral" variant="ghost" square :aria-label="`Account menu for ${displayName}`">
+                                <UAvatar :text="initials" size="sm" />
+                            </UButton>
+                        </UDropdownMenu>
                     </div>
                 </div>
             </div>

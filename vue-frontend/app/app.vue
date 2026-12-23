@@ -1,10 +1,4 @@
 <script setup>
-import { Toaster } from '@/components/ui/sonner'
-import 'vue-sonner/style.css';
-import { useHead } from "@unhead/vue";
-
-const colorMode = useColorMode();
-
 useHead({
     title: "Invoiceez",
     htmlAttrs: {
@@ -25,18 +19,15 @@ useSeoMeta({
     ogTitle: 'Invoiceez',
     description: 'Simple invoicing made simple',
     ogDescription: 'Simple invoicing made simple',
-    // ogImage: 'https://invoiceez.bombarde32.net/',
     twitterCard: 'summary_large_image',
 })
 </script>
 
 <template>
-    <NuxtRouteAnnouncer />
-    <Toaster :theme="colorMode.value" :toast-options="{
-        closeButton: true,
-        closeButtonPosition: 'top-right',
-    }" />
-    <NuxtLayout>
-        <NuxtPage />
-    </NuxtLayout>
+    <UApp>
+        <NuxtRouteAnnouncer />
+        <NuxtLayout>
+            <NuxtPage />
+        </NuxtLayout>
+    </UApp>
 </template>

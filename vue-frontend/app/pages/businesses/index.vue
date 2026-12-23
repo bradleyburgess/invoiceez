@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { Pencil } from 'lucide-vue-next';
 import { ApiResponseCode, type BusinessEditDto } from '~/api-client';
 import type { DetailItem } from '~/lib/types';
 import { makePageTitle } from '~/lib/utils';
@@ -37,7 +36,7 @@ const makeDetails = (business: BusinessEditDto): DetailItem[] => [
             <PageTitle>Your Businesses</PageTitle>
             <div v-if="businesses?.length" class="flex flex-wrap gap-8 items-center justify-center">
                 <EntityCard v-for="business in businesses" :key="business.id!" :title="business.name!"
-                    :button-icon="Pencil" :button-link="`/businesses/${business.id}`" button-text="Manage Business"
+                    button-icon="i-lucide-pencil" :button-link="`/businesses/${business.id}`" button-text="Manage Business"
                     :details="makeDetails(business)" />
                 <EntityAddCard name="business" link="/businesses/new" />
             </div>

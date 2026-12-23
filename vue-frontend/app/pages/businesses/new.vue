@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { SubmissionHandler } from "vee-validate";
-import { toast } from 'vue-sonner'
 import { ApiResponseCode, type BusinessEditDto } from '~/api-client';
 import { makePageTitle } from "~/lib/utils";
 
@@ -10,6 +9,7 @@ useHead({
 });
 
 const api = useApi().businesses;
+const toast = useToast();
 const l = useLoading();
 l.setLoading();
 
@@ -43,11 +43,12 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
     const dto: BusinessEditDto = { ..._values }
     const { data } = await api.createBusiness(dto);
     if (data.code != ApiResponseCode.Ok) {
-        toast.error('Save Failed', {
+        toast.add({
+            title: 'Save Failed',
             description: data.message?.toString(),
-            onAutoClose() {
-                l.setIdle();
-            }
+            color: 'error',
+            close: true,
+            'onUpdate:open': (open: boolean) => { if (!open) l.setIdle(); },
         })
 
         if (data.formErrors) {
@@ -61,7 +62,7 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
         initialValues = { ..._values }
         editMode.value = false;
         history.replaceState({}, '', `/businesses/${data.data?.id}`)
-        toast.success('Business Created Successfully')
+        toast.add({ title: 'Business Created Successfully', color: 'success' })
     }
     l.setIdle();
 };

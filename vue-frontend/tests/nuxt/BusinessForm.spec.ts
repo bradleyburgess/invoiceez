@@ -90,12 +90,12 @@ describe("BusinessForm", () => {
     });
 
     await user.click(screen.getByRole("button", { name: "Delete Business" }));
-    const dialog = await screen.findByRole("alertdialog");
+    const dialog = await screen.findByRole("dialog");
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(onDestroy).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "Delete Business" }));
-    const confirmDialog = await screen.findByRole("alertdialog");
+    const confirmDialog = await screen.findByRole("dialog");
     await user.click(within(confirmDialog).getByRole("button", { name: "Delete" }));
     expect(onDestroy).toHaveBeenCalledTimes(1);
   });

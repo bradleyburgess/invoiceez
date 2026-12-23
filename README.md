@@ -21,7 +21,7 @@ Invoiceez is a web app for easily generating clean, uncluttered invoices.
 
 - **Backend:** .NET 9, `QuestPDF`
 - **Database:** Postgres 18
-- **Frontend:** Nuxt v.4 with `shadcn-vue`, OpenAPI-generated client
+- **Frontend:** Nuxt v.4 with Nuxt UI, OpenAPI-generated client
 
 ## Roadmap
 

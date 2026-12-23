@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ApiResponseCode, InvoicePaymentStatus, type InvoiceEditDto } from '~/api-client';
-import { toast } from "vue-sonner";
 
 definePageMeta({ layout: 'logged-in' });
 const l = useLoading();
+const toast = useToast();
 l.setLoading();
 const api = useApi();
 
@@ -67,17 +67,18 @@ async function onSubmit(invoice: InvoiceEditDto) {
     l.setLoading();
     const { data: response } = await api.invoices.createInvoice(invoice);
     if (response.code != ApiResponseCode.Ok) {
-        toast.error('Invoice creation failed', {
+        toast.add({
+            title: 'Invoice creation failed',
             description: response.message?.toString(),
-            onAutoClose() {
-                l.setIdle();
-            }
+            color: 'error',
+            close: true,
+            'onUpdate:open': (open: boolean) => { if (!open) l.setIdle(); },
         })
         return;
     }
     l.setIdle();
     navigateTo(`/invoices/${response.data?.id ?? ''}`);
-    toast.success('Invoice created successfully!');
+    toast.add({ title: 'Invoice created successfully!', color: 'success' });
 }
 
 

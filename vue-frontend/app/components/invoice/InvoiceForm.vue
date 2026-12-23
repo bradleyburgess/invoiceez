@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { toast } from "vue-sonner";
 import { CalendarDate, parseDate } from "@internationalized/date"
-import { cn } from "@/lib/utils"
 import * as z from "zod";
 import { toTypedSchema } from '@vee-validate/zod';
+import { Field, Form } from 'vee-validate'
 import type { SubmissionHandler } from 'vee-validate'
 import { emailSchema, currencySchema, requiredStringSchema } from "~/lib/schemas";
 import {
@@ -16,7 +15,6 @@ import {
     type InvoiceEditDto,
     type InvoiceItemEditDto,
 } from "~/api-client";
-import { CalendarIcon, Copy, Download, GripVertical, Pencil, Plus, RefreshCcw, Save, Trash, Trash2, Undo } from "lucide-vue-next";
 import { VueDraggable } from 'vue-draggable-plus';
 
 const {
@@ -46,6 +44,28 @@ function makeCustomerDisplayText(customer: CustomerDto): string {
 const l = useLoading();
 const c = useCurrency();
 const api = useApi();
+const toast = useToast();
+
+const currencyItems = Currencies.map((currency) => ({
+    label: `${currency.code} - ${currency.display}`,
+    value: currency.code,
+}));
+const discountTypeItems = [InvoiceDiscountType.Fixed, InvoiceDiscountType.Percentage].map((type) => ({
+    label: type,
+    value: type,
+}));
+const businessItems = computed(() => [
+    ...(businesses.length ? [{ type: "label" as const, label: "Saved Businesses" }] : []),
+    ...businesses.map((business) => ({ label: business.name ?? "", value: business.id! })),
+    { type: "separator" as const },
+    { label: "New Business", value: BLANKUUID },
+]);
+const customerItems = computed(() => [
+    ...(customers.length ? [{ type: "label" as const, label: "Saved Customers" }] : []),
+    ...customers.map((customer) => ({ label: makeCustomerDisplayText(customer), value: customer.id! })),
+    { type: "separator" as const },
+    { label: "New Customer", value: BLANKUUID },
+]);
 
 
 const isDownloading = ref<boolean>(false);
@@ -262,622 +282,360 @@ function makeDiscountText(discount: InvoiceDiscountEditDto) {
 async function deleteInvoice() {
     if (!newEntity) {
         await api.invoices.deleteInvoice(invoice.id!);
-        toast.success('Invoice deleted successfully');
+        toast.add({ title: 'Invoice deleted successfully', color: 'success' });
     }
     return navigateTo('/invoices');
 }
 </script>
 
 <template>
-    <!-- ============================================================================================= -->
-    <!-- Template ==================================================================================== -->
-    <!-- ============================================================================================= -->
     <Form v-slot="{ resetForm, setFieldValue, values: invoiceValues }" class="h-full flex justify-center"
         :initial-values="initialValues" :validation-schema="formSchema" @submit="handleInvoiceSubmit">
-        <FormField name="id">
-            <FormItem>
-                <FormControl>
-                    <Input hidden />
-                </FormControl>
-            </FormItem>
-        </FormField>
-        <Card class="w-full max-w-md mx-auto">
-            <CardHeader class="flex justify-between items-center">
-                <CardTitle>
-                    <span v-if="newEntity">New Invoice</span>
-                    <span v-if="editMode && !newEntity">Edit </span>
-                    <span v-if="!newEntity">{{ initialValues.invoiceNumber }}</span>
-                </CardTitle>
-                <div class="space-x-2">
-                    <AlertDialog>
-                        <AlertDialogTrigger as-child>
-                            <Button type="button" size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
+        <Field v-slot="{ field }" name="id">
+            <input type="hidden" v-bind="field">
+        </Field>
+        <UCard class="w-full max-w-md mx-auto">
+            <template #header>
+                <div class="flex justify-between items-center gap-2">
+                    <h2 class="font-semibold text-highlighted">
+                        <span v-if="newEntity">New Invoice</span>
+                        <span v-if="editMode && !newEntity">Edit </span>
+                        <span v-if="!newEntity">{{ initialValues.invoiceNumber }}</span>
+                    </h2>
+                    <div class="flex gap-2">
+                        <ConfirmDialog :title="`${getDestructiveWord(newEntity, true)} Invoice`"
+                            :description="`Are you sure you want to ${getDestructiveWord(newEntity)} this invoice?`"
+                            :confirm-label="getDestructiveWord(newEntity, true)" @confirm="deleteInvoice()">
+                            <UButton type="button" color="neutral" variant="outline" square
                                 :aria-label="`${getDestructiveWord(newEntity, true)} Invoice`">
-                                <Trash2 />
-                            </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>{{ getDestructiveWord(newEntity, true) }} Invoice</AlertDialogTitle>
-                                <AlertDialogDescription>Are you sure you want to {{ getDestructiveWord(newEntity) }}
-                                    this invoice?
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel class="cursor-pointer">Cancel</AlertDialogCancel>
-                                <AlertDialogAction
-                                    class="cursor-pointer bg-destructive text-white shadow-xs hover:bg-destructive/90 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/60"
-                                    @click="deleteInvoice()">
-                                    <Trash2 /> {{ getDestructiveWord(newEntity, true) }}
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
-                    <template v-if="editMode">
-                        <Button type="submit" size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
+                                <UIcon name="i-lucide-trash-2" />
+                            </UButton>
+                        </ConfirmDialog>
+                        <UButton v-if="editMode" type="submit" color="neutral" variant="outline" square
                             aria-label="Save Invoice">
-                            <Save />
-                        </Button>
-                    </template>
-                    <template v-if="editMode && !newEntity">
-                        <Button type="button" size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
+                            <UIcon name="i-lucide-save" />
+                        </UButton>
+                        <UButton v-if="editMode && !newEntity" type="button" color="neutral" variant="outline" square
                             aria-label="Cancel Edit"
                             @click="() => { resetForm({ values: initialValues }); editMode = false }">
-                            <Undo />
-                        </Button>
-                    </template>
-                    <template v-if="!newEntity && !editMode">
-                        <Button type="button" size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
-                            aria-label="Duplicate Invoice" @click="duplicateInvoice()">
-                            <Copy />
-                        </Button>
-                        <Button type="button" size="icon-sm" variant="outline" class="rounded-full cursor-pointer"
-                            aria-label="Edit Invoice" @click="editMode = true">
-                            <Pencil />
-                        </Button>
-                    </template>
+                            <UIcon name="i-lucide-undo" />
+                        </UButton>
+                        <template v-if="!newEntity && !editMode">
+                            <UButton type="button" color="neutral" variant="outline" square
+                                aria-label="Duplicate Invoice" @click="duplicateInvoice()">
+                                <UIcon name="i-lucide-copy" />
+                            </UButton>
+                            <UButton type="button" color="neutral" variant="outline" square
+                                aria-label="Edit Invoice" @click="editMode = true">
+                                <UIcon name="i-lucide-pencil" />
+                            </UButton>
+                        </template>
+                    </div>
                 </div>
-            </CardHeader>
-            <CardContent class="space-y-6">
-                <FormField v-slot="{ componentField }" name="businessId">
-                    <FormItem>
-                        <FormLabel>Business</FormLabel>
-                        <Select :disabled="!editMode" v-bind="componentField" @update:model-value="(v) => {
-                            if (v) {
-                                const business = businesses.find(b => b.id == v);
-                                setFieldValue('businessId', v);
-                                setFieldValue('currency', business?.defaultCurrency);
-                                setFieldValue('paymentInstructions', business?.defaultPaymentInstructions ?? '');
-                                setFieldValue('businessName', business?.name ?? '');
-                                setFieldValue('businessEmail', business?.email ?? '');
-                                setFieldValue('businessPhone', business?.phone ?? '');
-                                setFieldValue('businessAddress', business?.address ?? '');
-                                setFieldValue('shouldSaveBusiness', !business);
-                                shouldUpdateBusinessCheckboxDisabled = !business
-                            }
-                            else {
-                                setFieldValue('businessId', undefined)
-                                setFieldValue('shouldSaveBusiness', true);
-                                shouldUpdateBusinessCheckboxDisabled = true;
-                            }
-                        }">
-                            <FormControl>
-                                <SelectTrigger class="w-full">
-                                    <SelectValue placeholder="Select the business of the invoice" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                <SelectGroup>
-                                    <SelectGroupLabel v-if="businesses.length">Saved Businesses</SelectGroupLabel>
-                                    <SelectItem v-for="business in businesses" :key="`business-${business.id}`"
-                                        :value="business.id!">
-                                        {{ business.name }}
-                                    </SelectItem>
-                                </SelectGroup>
-                                <SelectSeparator />
-                                <SelectItem key="business-blank" :value="BLANKUUID">New Business</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+            </template>
 
-                <FormField v-slot="{ componentField }" name="businessName">
-                    <FormItem>
-                        <FormLabel>Business Name</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter business name" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+            <div class="space-y-5">
+                <Field v-slot="{ componentField, errorMessage }" name="businessId">
+                    <UFormField label="Business" :error="errorMessage">
+                        <USelect v-bind="componentField" :items="businessItems" :disabled="!editMode"
+                            placeholder="Select the business of the invoice" class="w-full" @update:model-value="(v) => {
+                                if (v) {
+                                    const business = businesses.find(b => b.id == v);
+                                    setFieldValue('businessId', v);
+                                    setFieldValue('currency', business?.defaultCurrency);
+                                    setFieldValue('paymentInstructions', business?.defaultPaymentInstructions ?? '');
+                                    setFieldValue('businessName', business?.name ?? '');
+                                    setFieldValue('businessEmail', business?.email ?? '');
+                                    setFieldValue('businessPhone', business?.phone ?? '');
+                                    setFieldValue('businessAddress', business?.address ?? '');
+                                    setFieldValue('shouldSaveBusiness', !business);
+                                    shouldUpdateBusinessCheckboxDisabled = !business;
+                                } else {
+                                    setFieldValue('businessId', undefined);
+                                    setFieldValue('shouldSaveBusiness', true);
+                                    shouldUpdateBusinessCheckboxDisabled = true;
+                                }
+                            }" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="businessTagline">
-                    <FormItem>
-                        <FormLabel>Business Tagline</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter business tagline" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="businessName">
+                    <UFormField label="Business Name" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter business name" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="businessEmail">
-                    <FormItem>
-                        <FormLabel>Business Email</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter business email" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="businessTagline">
+                    <UFormField label="Business Tagline" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter business tagline" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="businessPhone">
-                    <FormItem>
-                        <FormLabel>Business Phone</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter business phone" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="businessEmail">
+                    <UFormField label="Business Email" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter business email" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="businessWebsite">
-                    <FormItem>
-                        <FormLabel>Business Website</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter business website" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="businessPhone">
+                    <UFormField label="Business Phone" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter business phone" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="businessAddress">
-                    <FormItem>
-                        <FormLabel>Business Address</FormLabel>
-                        <FormControl>
-                            <Textarea class="resize-none h-25" v-bind="componentField"
-                                placeholder="Enter business address" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="businessWebsite">
+                    <UFormField label="Business Website" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter business website" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <template v-if="editMode">
-                    <FormField v-if="editMode" v-slot="{ value, handleChange }" type="checkbox"
-                        name="shouldSaveBusiness">
-                        <FormItem class="flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4">
-                            <FormControl>
-                                <Checkbox :disabled="!editMode || shouldUpdateBusinessCheckboxDisabled"
-                                    :model-value="value" class="cursor-pointer" @update:model-value="handleChange" />
-                            </FormControl>
-                            <div class="space-y-1 leading-none">
-                                <FormLabel :class="{
-                                    'cursor-pointer': !shouldUpdateBusinessCheckboxDisabled,
-                                    'cursor-not-allowed': shouldUpdateBusinessCheckboxDisabled,
-                                    'text-muted-foreground': shouldUpdateBusinessCheckboxDisabled
-                                }">
-                                    Save Business</FormLabel>
-                                <FormDescription>
-                                    This will create new business or update an existing business with new details.
-                                </FormDescription>
-                                <FormMessage />
-                            </div>
-                        </FormItem>
-                    </FormField>
-                </template>
+                <Field v-slot="{ field, errorMessage }" name="businessAddress">
+                    <UFormField label="Business Address" :error="errorMessage">
+                        <UTextarea v-bind="field" class="w-full" placeholder="Enter business address" :disabled="!editMode" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" v-model="selectedCurrencyRef" name="currency">
-                    <FormItem>
-                        <FormLabel>Currency</FormLabel>
-                        <Select :disabled="!editMode" v-bind="componentField">
-                            <FormControl>
-                                <SelectTrigger class="w-full">
-                                    <SelectValue placeholder="Select a currency for the invoice" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                <SelectGroup>
-                                    <SelectItem v-for="currency in Currencies" :key="`currency_${currency.code}`"
-                                        :value="currency.code">
-                                        {{ `${currency.code} - ${currency.display}` }}
-                                    </SelectItem>
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-if="editMode" v-slot="{ value, handleChange, errorMessage }" type="checkbox"
+                    name="shouldSaveBusiness">
+                    <UFormField :error="errorMessage">
+                        <UCheckbox :disabled="!editMode || shouldUpdateBusinessCheckboxDisabled"
+                            :model-value="Boolean(value)" @update:model-value="handleChange">
+                            <template #label>
+                                <span :class="{ 'text-muted': shouldUpdateBusinessCheckboxDisabled }">Save Business</span>
+                            </template>
+                            <template #description>
+                                This will create new business or update an existing business with new details.
+                            </template>
+                        </UCheckbox>
+                    </UFormField>
+                </Field>
 
-                <!-- ============================================================================================= -->
-                <!-- Invoice Details ============================================================================= -->
-                <!-- ============================================================================================= -->
-                <div class="flex justify-between">
-                    <FormField name="invoiceDate">
-                        <FormItem>
-                            <FormLabel>Invoice Date</FormLabel>
-                            <Popover>
-                                <PopoverTrigger as-child>
-                                    <FormControl>
-                                        <Button :disabled="!editMode" variant="outline" :class="cn(
-                                            'w-[240px] ps-3 text-start font-normal',
-                                            !invoiceValues.invoiceDate && 'text-muted-foreground',
-                                        )">
-                                            <span>
-                                                {{ displayDate(invoiceValues.invoiceDate) }}
-                                            </span>
-                                            <CalendarIcon class="ms-auto h-4 w-4 opacity-50" />
-                                        </Button>
-                                        <input hidden>
-                                    </FormControl>
-                                </PopoverTrigger>
-                                <PopoverContent class="w-auto p-0">
-                                    <Calendar v-model:placeholder="datePlaceholder" class="pointer-events-auto"
-                                        :min-value="getMinCalendarValue()" :max-value="getMaxCalendarValue()"
+                <Field v-slot="{ componentField, errorMessage }" v-model="selectedCurrencyRef" name="currency">
+                    <UFormField label="Currency" :error="errorMessage">
+                        <USelect v-bind="componentField" :items="currencyItems" :disabled="!editMode"
+                            placeholder="Select a currency for the invoice" class="w-full" />
+                    </UFormField>
+                </Field>
+
+                <div class="flex justify-between gap-4">
+                    <Field v-slot="{ errorMessage }" name="invoiceDate">
+                        <UFormField label="Invoice Date" :error="errorMessage">
+                            <UPopover>
+                                <UButton color="neutral" variant="outline" :disabled="!editMode" class="w-[240px] justify-start">
+                                    {{ displayDate(invoiceValues.invoiceDate) }}
+                                    <UIcon name="i-lucide-calendar" class="ms-auto size-4" />
+                                </UButton>
+                                <template #content>
+                                    <UCalendar v-model:placeholder="datePlaceholder" :min-value="getMinCalendarValue()"
+                                        :max-value="getMaxCalendarValue()"
                                         :model-value="invoiceValues.invoiceDate ? parseDate(invoiceValues.invoiceDate) : undefined"
                                         calendar-label="Invoice date" initial-focus :week-starts-on="1"
                                         :prevent-deselect="true" @update:model-value="(v) => {
-                                            if (v) {
-                                                setFieldValue('invoiceDate', v.toString())
-                                            }
-                                            else {
-                                                setFieldValue('invoiceDate', undefined)
-                                            }
+                                            setFieldValue('invoiceDate', v ? v.toString() : undefined)
                                         }" />
-                                </PopoverContent>
-                            </Popover>
-                            <FormMessage />
-                        </FormItem>
-                    </FormField>
+                                </template>
+                            </UPopover>
+                        </UFormField>
+                    </Field>
 
-                    <FormField v-if="!newEntity" name="paymentStatus">
-                        <FormItem>
-                            <FormLabel>Paid</FormLabel>
-                            <FormControl>
-                                <Switch :disabled="!editMode"
-                                    :model-value="invoiceValues.paymentStatus === InvoicePaymentStatus.Paid ? true : false"
-                                    @update:model-value="(v) => setFieldValue('paymentStatus', v ? InvoicePaymentStatus.Paid : InvoicePaymentStatus.Unpaid)" />
-                            </FormControl>
-                        </FormItem>
-                    </FormField>
-
+                    <Field v-if="!newEntity" v-slot="{ errorMessage }" name="paymentStatus">
+                        <UFormField label="Paid" :error="errorMessage">
+                            <USwitch :disabled="!editMode"
+                                :model-value="invoiceValues.paymentStatus === InvoicePaymentStatus.Paid"
+                                @update:model-value="(v) => setFieldValue('paymentStatus', v ? InvoicePaymentStatus.Paid : InvoicePaymentStatus.Unpaid)" />
+                        </UFormField>
+                    </Field>
                 </div>
 
-                <FormField v-slot="{ componentField }" name="invoiceNumber">
-                    <FormItem class="flex-grow-1">
-                        <FormLabel>Invoice Number</FormLabel>
-                        <div class="flex justify-between itens-center gap-8">
-                            <FormControl>
-                                <Input v-bind="componentField" placeholder="Enter the invoice number"
-                                    :disabled="!editMode" />
-                            </FormControl>
-                            <Button v-if="editMode" type="button" class="cursor-pointer"
-                                @click="onGenerate(invoiceValues.invoiceDate, setFieldValue)">
-                                <RefreshCcw />
+                <Field v-slot="{ field, errorMessage }" name="invoiceNumber">
+                    <UFormField label="Invoice Number" :error="errorMessage">
+                        <div class="flex gap-4 items-start">
+                            <UInput v-bind="field" placeholder="Enter the invoice number" :disabled="!editMode"
+                                class="flex-1" />
+                            <UButton v-if="editMode" type="button" @click="onGenerate(invoiceValues.invoiceDate, setFieldValue)">
+                                <UIcon name="i-lucide-refresh-cw" />
                                 Generate
-                            </Button>
+                            </UButton>
                         </div>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="paymentInstructions">
-                    <FormItem>
-                        <FormLabel>Payment Instructions</FormLabel>
-                        <FormControl>
-                            <Textarea class="resize-none h-25" v-bind="componentField"
-                                placeholder="Enter payment instructions" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="paymentInstructions">
+                    <UFormField label="Payment Instructions" :error="errorMessage">
+                        <UTextarea v-bind="field" class="w-full" placeholder="Enter payment instructions"
+                            :disabled="!editMode" />
+                    </UFormField>
+                </Field>
 
-                <Separator />
+                <USeparator />
 
-                <!-- ============================================================================================= -->
-                <!-- Customer Details ============================================================================ -->
-                <!-- ============================================================================================= -->
-                <FormField v-slot="{ componentField }" name="customerId">
-                    <FormItem>
-                        <FormLabel>Customer</FormLabel>
-                        <Select :disabled="!editMode" v-bind="componentField" @update:model-value="(v) => {
-                            if (v) {
-                                const customer = customers.find(c => c.id == v);
-                                setFieldValue('customerId', v);
-                                setFieldValue('customerName', customer?.name ?? '');
-                                setFieldValue('customerEmail', customer?.email ?? '');
-                                setFieldValue('customerPhone', customer?.phone ?? '');
-                                setFieldValue('customerAddress', customer?.address ?? '');
-                            }
-                            else {
-                                setFieldValue('customerId', null)
-                            }
-                        }">
-                            <FormControl>
-                                <SelectTrigger class="w-full">
-                                    <SelectValue placeholder="Select a saved customer for the invoice" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                <SelectGroup>
-                                    <SelectGroupLabel v-if="customers.length">Saved Customers</SelectGroupLabel>
-                                    <SelectItem v-for="customer in customers" :key="`customer-${customer.id}`"
-                                        :value="customer.id!">
-                                        {{ makeCustomerDisplayText(customer) }}
-                                    </SelectItem>
-                                </SelectGroup>
-                                <SelectSeparator />
-                                <SelectItem key="customer-blank" :value="BLANKUUID">New Customer</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ componentField, errorMessage }" name="customerId">
+                    <UFormField label="Customer" :error="errorMessage">
+                        <USelect v-bind="componentField" :items="customerItems" :disabled="!editMode"
+                            placeholder="Select a saved customer for the invoice" class="w-full" @update:model-value="(v) => {
+                                if (v) {
+                                    const customer = customers.find(c => c.id == v);
+                                    setFieldValue('customerId', v);
+                                    setFieldValue('customerName', customer?.name ?? '');
+                                    setFieldValue('customerEmail', customer?.email ?? '');
+                                    setFieldValue('customerPhone', customer?.phone ?? '');
+                                    setFieldValue('customerAddress', customer?.address ?? '');
+                                } else {
+                                    setFieldValue('customerId', null);
+                                }
+                            }" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="customerName">
-                    <FormItem>
-                        <FormLabel>Customer Name</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter customer name" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="customerName">
+                    <UFormField label="Customer Name" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter customer name" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="customerEmail">
-                    <FormItem>
-                        <FormLabel>Customer Email</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter customer email" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="customerEmail">
+                    <UFormField label="Customer Email" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter customer email" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="customerPhone">
-                    <FormItem>
-                        <FormLabel>Customer Phone</FormLabel>
-                        <FormControl>
-                            <Input v-bind="componentField" placeholder="Enter customer phone" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="customerPhone">
+                    <UFormField label="Customer Phone" :error="errorMessage">
+                        <UInput v-bind="field" placeholder="Enter customer phone" :disabled="!editMode" class="w-full" />
+                    </UFormField>
+                </Field>
 
-                <FormField v-slot="{ componentField }" name="customerAddress">
-                    <FormItem>
-                        <FormLabel>Customer Address</FormLabel>
-                        <FormControl>
-                            <Textarea class="resize-none h-25" v-bind="componentField"
-                                placeholder="Enter customer address" :disabled="!editMode" />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                </FormField>
+                <Field v-slot="{ field, errorMessage }" name="customerAddress">
+                    <UFormField label="Customer Address" :error="errorMessage">
+                        <UTextarea v-bind="field" class="w-full" placeholder="Enter customer address" :disabled="!editMode" />
+                    </UFormField>
+                </Field>
 
-                <template v-if="editMode">
-                    <FormField v-slot="{ value, handleChange }" type="checkbox" name="shouldSaveCustomer">
-                        <FormItem class="flex flex-row items-start gap-x-3 space-y-0 rounded-md border p-4">
-                            <FormControl>
-                                <Checkbox :model-value="value" class="cursor-pointer"
-                                    @update:model-value="handleChange" />
-                            </FormControl>
-                            <div class="space-y-1 leading-none">
-                                <FormLabel class="cursor-pointer">Save Customer</FormLabel>
-                                <FormDescription>
-                                    This will create new customers or update existing customers with new details.
-                                </FormDescription>
-                                <FormMessage />
-                            </div>
-                        </FormItem>
-                    </FormField>
-                </template>
+                <Field v-if="editMode" v-slot="{ value, handleChange, errorMessage }" type="checkbox"
+                    name="shouldSaveCustomer">
+                    <UFormField :error="errorMessage">
+                        <UCheckbox :model-value="Boolean(value)" @update:model-value="handleChange">
+                            <template #label>Save Customer</template>
+                            <template #description>
+                                This will create new customers or update existing customers with new details.
+                            </template>
+                        </UCheckbox>
+                    </UFormField>
+                </Field>
 
-                <Separator />
+                <USeparator />
 
-                <!-- ============================================================================================= -->
-                <!-- Invoice Items =============================================================================== -->
-                <!-- ============================================================================================= -->
                 <h2 class="text-lg font-bold">Invoice Items</h2>
-                <Dialog v-model:open="itemDialogOpen" :modal="true">
-                    <VueDraggable v-model="itemsRef" :animation="150" handle=".item-drag-handle" :disabled="!editMode"
-                        tag="div" class="group/item-group flex flex-col" role="list">
-                        <Item v-for="(it, idx) in itemsRef" :key="`item_${it.id}`">
-                            <button v-if="editMode" type="button"
-                                class="item-drag-handle cursor-grab active:cursor-grabbing text-muted-foreground hover:text-foreground touch-none shrink-0 -ml-1"
-                                aria-label="Drag to reorder">
-                                <GripVertical class="size-4" />
-                            </button>
-                            <ItemContent>
-                                <ItemHeader>{{ it.description }}</ItemHeader>
-                                <ItemDescription>{{ makeItemText(it) }}</ItemDescription>
-                            </ItemContent>
-                            <ItemActions v-if="editMode">
-                                <Button size="icon-sm" type="button" variant="ghost" aria-label="Edit"
-                                    class="cursor-pointer rounded-full" @click="openItemDialog(idx)">
-                                    <Pencil />
-                                </Button>
-                                <Button size="icon-sm" type="button" variant="ghost" aria-label="Duplicate Item"
-                                    class="cursor-pointer rounded-full" @click="duplicateItem(idx)">
-                                    <Copy />
-                                </Button>
-                                <Button size="icon-sm" type="button" variant="destructive" aria-label="Remove"
-                                    class="cursor-pointer rounded-full" @click="removeItem(idx)">
-                                    <Trash />
-                                </Button>
-                            </ItemActions>
-                        </Item>
-                    </VueDraggable>
-                    <DialogContent :disable-outside-pointer-events="true">
-                        <Form v-if="editItem" :initial-values="editItem!" :validation-schema="itemFormSchema"
-                            @submit="handleItemDialogSubmit">
-                            <DialogHeader>
-                                <DialogTitle>
-                                    {{ editItemIndex != null ? "Edit" : "Add" }} Item
-                                </DialogTitle>
-                            </DialogHeader>
-                            <div class="space-y-8">
-                                <FormField name="id">
-                                    <FormItem>
-                                        <FormControl>
-                                            <Input hidden />
-                                        </FormControl>
-                                    </FormItem>
-                                </FormField>
+                <VueDraggable v-model="itemsRef" :animation="150" handle=".item-drag-handle" :disabled="!editMode"
+                    tag="div" class="flex flex-col gap-2" role="list">
+                    <div v-for="(it, idx) in itemsRef" :key="`item_${it.id}`"
+                        class="flex items-center gap-2 rounded-md border border-default p-3">
+                        <button v-if="editMode" type="button"
+                            class="item-drag-handle cursor-grab active:cursor-grabbing text-muted hover:text-default touch-none shrink-0"
+                            aria-label="Drag to reorder">
+                            <UIcon name="i-lucide-grip-vertical" class="size-4" />
+                        </button>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">{{ it.description }}</div>
+                            <div class="text-sm text-muted">{{ makeItemText(it) }}</div>
+                        </div>
+                        <div v-if="editMode" class="flex items-center gap-1">
+                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-pencil"
+                                aria-label="Edit" @click="openItemDialog(idx)" />
+                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-copy"
+                                aria-label="Duplicate Item" @click="duplicateItem(idx)" />
+                            <UButton size="sm" square color="error" variant="soft" icon="i-lucide-trash"
+                                aria-label="Remove" @click="removeItem(idx)" />
+                        </div>
+                    </div>
+                </VueDraggable>
+                <UModal v-model:open="itemDialogOpen" :title="`${editItemIndex != null ? 'Edit' : 'Add'} Item`">
+                    <template #body>
+                    <Form v-if="editItem" :initial-values="editItem" :validation-schema="itemFormSchema"
+                        class="space-y-5" @submit="handleItemDialogSubmit">
+                        <Field v-slot="{ field }" name="id">
+                            <input type="hidden" v-bind="field">
+                        </Field>
+                        <Field v-slot="{ field, errorMessage }" name="description">
+                            <UFormField label="Description" :error="errorMessage">
+                                <UInput v-bind="field" autofocus placeholder="Enter item description" class="w-full" />
+                            </UFormField>
+                        </Field>
+                        <Field v-slot="{ field, errorMessage }" name="quantity">
+                            <UFormField label="Quantity" :error="errorMessage">
+                                <UInput v-bind="field" type="number" placeholder="Enter item quantity" class="w-full" />
+                            </UFormField>
+                        </Field>
+                        <Field v-slot="{ field, errorMessage }" name="rate">
+                            <UFormField label="Rate" :error="errorMessage">
+                                <UInput v-bind="field" type="number" placeholder="Enter item rate / unit price" class="w-full" />
+                            </UFormField>
+                        </Field>
+                        <UButton type="submit" block>
+                            <UIcon name="i-lucide-save" /> Save
+                        </UButton>
+                    </Form>
+                    </template>
+                </UModal>
+                <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
+                    @click="openItemDialog(null)">
+                    <UIcon name="i-lucide-plus" /> Add Item
+                </UButton>
 
-                                <FormField v-slot="{ componentField }" name="description">
-                                    <FormItem>
-                                        <FormLabel>Description</FormLabel>
-                                        <FormControl>
-                                            <Input autofocus v-bind="componentField"
-                                                placeholder="Enter item description" />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                </FormField>
-                                <FormField v-slot="{ componentField }" name="quantity">
-                                    <FormItem>
-                                        <FormLabel>Quantity</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" v-bind="componentField"
-                                                placeholder="Enter item quantity" />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                </FormField>
-                                <FormField v-slot="{ componentField }" name="rate">
-                                    <FormItem>
-                                        <FormLabel>Rate</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" v-bind="componentField"
-                                                placeholder="Enter item rate / unit price" />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                </FormField>
-                            </div>
-                            <DialogFooter class="mt-6">
-                                <Button type="submit" class="cursor-pointer">
-                                    <Save /> Save
-                                </Button>
-                            </DialogFooter>
-                        </Form>
-                    </DialogContent>
-                </Dialog>
-                <div v-if="editMode" class="grid">
-                    <Button type="button" variant="secondary" class="cursor-pointer" @click="openItemDialog(null)">
-                        <Plus /> Add Item
-                    </Button>
-                </div>
-
-                <!-- ============================================================================================= -->
-                <!-- Invoice Discounts =========================================================================== -->
-                <!-- ============================================================================================= -->
                 <h2 class="text-lg font-bold">Invoice Discounts</h2>
-                <Dialog v-model:open="discountDialogOpen" :modal="true">
-                    <ItemGroup>
-                        <Item v-for="(it, idx) in discountsRef" :key="`discount_${it.id}`">
-                            <ItemContent>
-                                <ItemHeader>{{ it.description }}</ItemHeader>
-                                <ItemDescription>{{ makeDiscountText(it) }}</ItemDescription>
-                            </ItemContent>
-                            <ItemActions v-if="editMode">
-                                <Button size="icon-sm" type="button" variant="ghost" aria-label="Edit"
-                                    class="cursor-pointer rounded-full" @click="openDiscountDialog(idx)">
-                                    <Pencil />
-                                </Button>
-                                <Button size="icon-sm" type="button" variant="ghost" aria-label="Duplicate Discount"
-                                    class="cursor-pointer rounded-full" @click="duplicateDiscount(idx)">
-                                    <Copy />
-                                </Button>
-                                <Button size="icon-sm" type="button" variant="destructive" aria-label="Remove"
-                                    class="cursor-pointer rounded-full" @click="removeDiscount(idx)">
-                                    <Trash />
-                                </Button>
-                            </ItemActions>
-                        </Item>
-                    </ItemGroup>
-                    <DialogContent :disable-outside-pointer-events="true">
-                        <Form v-if="editDiscount" :initial-values="editDiscount!"
-                            :validation-schema="discountFormSchema" @submit="handleDiscountDialogSubmit">
-                            <DialogHeader>
-                                <DialogTitle>
-                                    {{ editDiscountIndex != null ? "Edit" : "Add" }} Item
-                                </DialogTitle>
-                            </DialogHeader>
-                            <div class="space-y-8">
-                                <FormField name="id">
-                                    <FormItem>
-                                        <FormControl>
-                                            <Input hidden />
-                                        </FormControl>
-                                    </FormItem>
-
-                                </FormField>
-                                <FormField v-slot="{ componentField }" name="description">
-                                    <FormItem>
-                                        <FormLabel>Description</FormLabel>
-                                        <FormControl>
-                                            <Input autofocus v-bind="componentField"
-                                                placeholder="Enter discount description" />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                </FormField>
-
-                                <FormField v-slot="{ componentField }" name="amount">
-                                    <FormItem>
-                                        <FormLabel>Amount</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" v-bind="componentField"
-                                                placeholder="Enter discount amount" />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                </FormField>
-
-                                <FormField v-slot="{ componentField }" name="type">
-                                    <FormItem>
-                                        <FormLabel>Type</FormLabel>
-                                        <FormControl>
-                                            <Select v-bind="componentField">
-                                                <FormControl>
-                                                    <SelectTrigger class="w-full">
-                                                        <SelectValue placeholder="Select a discount type" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    <SelectGroup>
-                                                        <SelectItem :value="InvoiceDiscountType.Fixed">
-                                                            {{ InvoiceDiscountType.Fixed }}
-                                                        </SelectItem>
-                                                        <SelectItem :value="InvoiceDiscountType.Percentage">
-                                                            {{ InvoiceDiscountType.Percentage }}
-                                                        </SelectItem>
-                                                    </SelectGroup>
-                                                </SelectContent>
-                                            </Select>
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                </FormField>
-                            </div>
-                            <DialogFooter class="mt-6">
-                                <Button type="submit" class="cursor-pointer">
-                                    <Save /> Save
-                                </Button>
-                            </DialogFooter>
-                        </Form>
-                    </DialogContent>
-                </Dialog>
-
-                <div v-if="editMode" class="grid">
-                    <Button type="button" variant="secondary" class="cursor-pointer" @click="openDiscountDialog(null)">
-                        <Plus /> Add Discount
-                    </Button>
+                <div class="flex flex-col gap-2">
+                    <div v-for="(it, idx) in discountsRef" :key="`discount_${it.id}`"
+                        class="flex items-center gap-2 rounded-md border border-default p-3">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-sm font-medium">{{ it.description }}</div>
+                            <div class="text-sm text-muted">{{ makeDiscountText(it) }}</div>
+                        </div>
+                        <div v-if="editMode" class="flex items-center gap-1">
+                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-pencil"
+                                aria-label="Edit" @click="openDiscountDialog(idx)" />
+                            <UButton size="sm" square color="neutral" variant="ghost" icon="i-lucide-copy"
+                                aria-label="Duplicate Discount" @click="duplicateDiscount(idx)" />
+                            <UButton size="sm" square color="error" variant="soft" icon="i-lucide-trash"
+                                aria-label="Remove" @click="removeDiscount(idx)" />
+                        </div>
+                    </div>
                 </div>
+                <UModal v-model:open="discountDialogOpen"
+                    :title="`${editDiscountIndex != null ? 'Edit' : 'Add'} Discount`">
+                    <template #body>
+                    <Form v-if="editDiscount" :initial-values="editDiscount" :validation-schema="discountFormSchema"
+                        class="space-y-5" @submit="handleDiscountDialogSubmit">
+                        <Field v-slot="{ field }" name="id">
+                            <input type="hidden" v-bind="field">
+                        </Field>
+                        <Field v-slot="{ field, errorMessage }" name="description">
+                            <UFormField label="Description" :error="errorMessage">
+                                <UInput v-bind="field" autofocus placeholder="Enter discount description" class="w-full" />
+                            </UFormField>
+                        </Field>
+                        <Field v-slot="{ field, errorMessage }" name="amount">
+                            <UFormField label="Amount" :error="errorMessage">
+                                <UInput v-bind="field" type="number" placeholder="Enter discount amount" class="w-full" />
+                            </UFormField>
+                        </Field>
+                        <Field v-slot="{ componentField, errorMessage }" name="type">
+                            <UFormField label="Type" :error="errorMessage">
+                                <USelect v-bind="componentField" :items="discountTypeItems"
+                                    placeholder="Select a discount type" class="w-full" />
+                            </UFormField>
+                        </Field>
+                        <UButton type="submit" block>
+                            <UIcon name="i-lucide-save" /> Save
+                        </UButton>
+                    </Form>
+                    </template>
+                </UModal>
+                <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
+                    @click="openDiscountDialog(null)">
+                    <UIcon name="i-lucide-plus" /> Add Discount
+                </UButton>
 
-                <Separator />
+                <USeparator />
 
                 <div class="w-full flex justify-between flex-wrap">
                     <h2 class="text-2xl font-bold">Total:</h2>
@@ -886,32 +644,27 @@ async function deleteInvoice() {
                     </p>
                 </div>
 
-                <ButtonGroup v-if="editMode" class="w-full" orientation="vertical">
-                    <Button type="submit" class="cursor-pointer" :disabled="l.isLoading()">
-                        <Spinner v-if="l.isLoading()" />
-                        <Save v-else />
+                <UFieldGroup v-if="editMode" class="w-full" orientation="vertical">
+                    <UButton type="submit" block :disabled="l.isLoading()" :loading="l.isLoading()">
+                        <UIcon v-if="!l.isLoading()" name="i-lucide-save" />
                         Save
-                    </Button>
-                    <Button type="button" class="cursor-pointer" variant="outline"
+                    </UButton>
+                    <UButton type="button" block color="neutral" variant="outline"
                         @click="() => { resetForm({ values: initialValues }); editMode = false }">
-                        <Undo /> Cancel Edit
-                    </Button>
-                </ButtonGroup>
-                <ButtonGroup v-else class="w-full" orientation="vertical">
-                    <Button type="button" class="cursor-pointer" :disabled="isDownloading" @click="downloadInvoice">
-                        <template v-if="isDownloading">
-                            <Spinner /> Downloading…
-                        </template>
-                        <template v-else>
-                            <Download /> Download
-                        </template>
-                    </Button>
-                    <Button type="button" variant="outline" class="cursor-pointer" @click="editMode = true">
-                        <Pencil /> Edit
-                    </Button>
-                </ButtonGroup>
-            </CardContent>
-        </Card>
+                        <UIcon name="i-lucide-undo" /> Cancel Edit
+                    </UButton>
+                </UFieldGroup>
+                <UFieldGroup v-else class="w-full" orientation="vertical">
+                    <UButton type="button" block :disabled="isDownloading" :loading="isDownloading"
+                        @click="downloadInvoice">
+                        <UIcon v-if="!isDownloading" name="i-lucide-download" />
+                        {{ isDownloading ? 'Downloading…' : 'Download' }}
+                    </UButton>
+                    <UButton type="button" block color="neutral" variant="outline" @click="editMode = true">
+                        <UIcon name="i-lucide-pencil" /> Edit
+                    </UButton>
+                </UFieldGroup>
+            </div>
+        </UCard>
     </Form>
-
 </template>

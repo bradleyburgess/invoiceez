@@ -1,8 +1,7 @@
 import type { ColumnDef } from "@tanstack/vue-table";
 import { InvoicePaymentStatus, type InvoiceSummaryDto } from "~/api-client";
 import { InvoiceTableCell, InvoiceTableColumnHeader } from "./table";
-import { Button } from "../ui/button";
-import { ArrowUpDown } from "lucide-vue-next";
+import { UButton } from "#components";
 import PaidBadge from "../PaidBadge.vue";
 import UnpaidBadge from "../UnpaidBadge.vue";
 
@@ -16,12 +15,14 @@ export const invoiceTableColumns: ColumnDef<InvoiceSummaryDto>[] = [
     accessorKey: "invoiceDate",
     header: ({ column }) => {
       return h(
-        Button,
+        UButton,
         {
+          color: "neutral",
           variant: "ghost",
+          label: "Date",
+          trailingIcon: "i-lucide-arrow-up-down",
           onClick: () => column.toggleSorting(column.getIsSorted() === "asc"),
-        },
-        () => ["Date", h(ArrowUpDown, { class: "ml-2 h-4 w-4" })]
+        }
       );
     },
     cell: ({ row }) =>

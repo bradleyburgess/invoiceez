@@ -1,16 +1,7 @@
 <script setup lang="ts">
-import { toast } from 'vue-sonner'
-import { CircleArrowRight } from 'lucide-vue-next'
-import { useForm } from 'vee-validate'
+import { Field, useForm } from 'vee-validate'
 import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
-import {
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage
-} from '@/components/ui/form'
 import { emailSchema, passwordSchema } from '~/lib/schemas'
 
 definePageMeta({
@@ -26,7 +17,7 @@ if (auth.isLoggedIn()) {
 }
 
 const allowRegistration = useRegistrationAllowed();
-
+const toast = useToast();
 const l = useLoading();
 
 const formSchema = toTypedSchema(z.object({
@@ -45,17 +36,25 @@ const onSubmit = form.handleSubmit(async (values) => {
         if (auth.isLoggedIn()) {
             return navigateTo('/');
         }
-        toast.error('Login Failed', {
+        toast.add({
+            title: 'Login Failed',
             description: response.message?.toString(),
-            onAutoClose() {
-                l.setIdle();
-            }
-        })
+            color: 'error',
+            close: true,
+            'onUpdate:open': (open: boolean) => {
+                if (!open) l.setIdle();
+            },
+        });
     } catch (e) {
-        toast.error('Login Failed', {
+        toast.add({
+            title: 'Login Failed',
             description: (e as Error)?.message?.toString(),
-            onAutoClose() { l.setIdle(); }
-        })
+            color: 'error',
+            close: true,
+            'onUpdate:open': (open: boolean) => {
+                if (!open) l.setIdle();
+            },
+        });
     }
     l.setIdle();
 });
@@ -66,45 +65,31 @@ const onSubmit = form.handleSubmit(async (values) => {
         <div class="px-16">
             <InvoiceezLogo />
         </div>
-        <Card>
-            <CardHeader>
-                <CardTitle>Login</CardTitle>
-                <CardDescription>Login to your Invoiceez account</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <form class="space-y-8" @submit.prevent="onSubmit">
-                    <FormField v-slot="{ field }" name="email">
-                        <FormItem>
-                            <FormLabel>Email</FormLabel>
-                            <FormControl>
-                                <Input autofocus v-bind="field" placeholder="Enter your email" />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    </FormField>
-                    <FormField v-slot="{ field }" name="password">
-                        <FormItem>
-                            <FormLabel>Password</FormLabel>
-                            <FormControl>
-                                <Input type="password" v-bind="field" placeholder="Enter your password" />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                    </FormField>
-                    <div class="grid">
-                        <Button type="submit" :disabled="l.isLoading()">
-                            <CircleArrowRight v-if="!l.isLoading()" />
-                            <Spinner v-else />
-                            Login
-                        </Button>
-                    </div>
-                    <div v-if="allowRegistration">
-                        <p class="text-center text-sm text-zinc-400">Don't have an account? <NuxtLink
-                                class=" text-primary hover:underline" to="/auth/register">Register</NuxtLink>
-                        </p>
-                    </div>
-                </form>
-            </CardContent>
-        </Card>
+        <UCard>
+            <template #header>
+                <h2 class="text-lg font-semibold">Login</h2>
+                <p class="text-muted text-sm mt-1">Login to your Invoiceez account</p>
+            </template>
+            <form class="space-y-6" @submit.prevent="onSubmit">
+                <Field v-slot="{ field, errorMessage }" name="email">
+                    <UFormField label="Email" :error="errorMessage">
+                        <UInput v-bind="field" autofocus placeholder="Enter your email" class="w-full" />
+                    </UFormField>
+                </Field>
+                <Field v-slot="{ field, errorMessage }" name="password">
+                    <UFormField label="Password" :error="errorMessage">
+                        <UInput v-bind="field" type="password" placeholder="Enter your password" class="w-full" />
+                    </UFormField>
+                </Field>
+                <UButton type="submit" block :disabled="l.isLoading()" :loading="l.isLoading()">
+                    <UIcon v-if="!l.isLoading()" name="i-lucide-circle-arrow-right" />
+                    Login
+                </UButton>
+                <p v-if="allowRegistration" class="text-center text-sm text-muted">
+                    Don't have an account?
+                    <NuxtLink class="text-primary hover:underline" to="/auth/register">Register</NuxtLink>
+                </p>
+            </form>
+        </UCard>
     </div>
 </template>

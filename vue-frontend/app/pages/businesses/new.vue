@@ -61,8 +61,10 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
         businessEditDto.name = values.name;
         initialValues = { ..._values }
         editMode.value = false;
-        history.replaceState({}, '', `/businesses/${data.data?.id}`)
         toast.add({ title: 'Business Created Successfully', color: 'success' })
+        l.setIdle();
+        await navigateTo(`/businesses/${data.data?.id}`);
+        return;
     }
     l.setIdle();
 };

@@ -23,19 +23,20 @@ public class CustomersController(
     [SwaggerOperation(OperationId = "GetCustomers", Summary = "Get all customers for the authenticated user")]
     public async Task<ActionResult<ApiResponse<IEnumerable<CustomerDto>>>> GetCustomers()
     {
-        var userResult = await userContextService.GetUserAsync();
-        if (!userResult.IsSuccess)
+        var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
         {
-            return NotFound(ApiResponse<IEnumerable<CustomerDto>>.Fail(
-                ApiResponseCode.NotFound,
-                userResult.ErrorMessage
+            return Unauthorized(ApiResponse<IEnumerable<CustomerDto>>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
             ));
         }
-        var user = userResult.Value!;
 
         var customers = await dbContext.Customers
-            .Where(c => c.UserId == user.Id)
-            .Select(b => b.MapToDto())
+            .Where(c => c.UserId == userIdResult.Value)
+            .OrderBy(c => c.Name)
+            .ThenBy(c => c.Id)
+            .Select(c => c.MapToDto())
             .ToListAsync();
         return Ok(ApiResponse<IEnumerable<CustomerDto>>.Ok(data: customers));
     }
@@ -45,6 +46,14 @@ public class CustomersController(
     public async Task<ActionResult<ApiResponse<CustomerDto>>> GetCustomer(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
+        {
+            return Unauthorized(ApiResponse<CustomerDto>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
+            ));
+        }
+
         var customer = await dbContext.Customers
             .Where(c => c.Id == id && c.UserId == userIdResult.Value)
             .Select(c => c.MapToDto())
@@ -61,21 +70,22 @@ public class CustomersController(
 
     [HttpPost]
     [SwaggerOperation(OperationId = "CreateCustomer", Summary = "Create a new customer for the authenticated user")]
-    public async Task<ActionResult<ApiResponse<CustomerDto>>> CreateCustomer(CustomerEditDto dto)
+    public async Task<ActionResult<ApiResponse<CustomerDto>>> CreateCustomer([FromBody] CustomerEditDto dto)
     {
-        var userResult = await userContextService.GetUserAsync();
-        if (!userResult.IsSuccess || userResult.Value == null)
+        var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
         {
-            return NotFound(ApiResponse<CustomerDto>.Fail(
-                ApiResponseCode.NotFound,
-                "User not found"
+            return Unauthorized(ApiResponse<CustomerDto>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
             ));
         }
-        var customer = dto.MapToEntity(userResult.Value.Id);
+
+        var customer = dto.MapToEntity(userIdResult.Value);
         dbContext.Customers.Add(customer);
         await dbContext.SaveChangesAsync();
         var customerDto = customer.MapToDto();
-        logger.LogInformation("Customer {CustomerId} created for user {UserId}", customer.Id, userResult.Value.Id);
+        logger.LogInformation("Customer {CustomerId} created for user {UserId}", customer.Id, userIdResult.Value);
         return CreatedAtAction(
             nameof(GetCustomer),
             new { id = customer.Id },
@@ -88,6 +98,14 @@ public class CustomersController(
     public async Task<ActionResult<ApiResponse<EmptyDto>>> DeleteCustomer(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
+        {
+            return Unauthorized(ApiResponse<EmptyDto>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
+            ));
+        }
+
         var customer = await dbContext.Customers
             .Where(c => c.Id == id && c.UserId == userIdResult.Value)
             .FirstOrDefaultAsync();
@@ -106,9 +124,17 @@ public class CustomersController(
 
     [HttpPut("{id:guid}")]
     [SwaggerOperation(OperationId = "UpdateCustomer", Summary = "Update a customer by ID for the authenticated user")]
-    public async Task<ActionResult<ApiResponse<CustomerDto>>> UpdateCustomer(Guid id, CustomerEditDto dto)
+    public async Task<ActionResult<ApiResponse<CustomerDto>>> UpdateCustomer(Guid id, [FromBody] CustomerEditDto dto)
     {
         var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
+        {
+            return Unauthorized(ApiResponse<CustomerDto>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
+            ));
+        }
+
         var customer = await dbContext.Customers
             .Where(c => c.Id == id && c.UserId == userIdResult.Value)
             .FirstOrDefaultAsync();

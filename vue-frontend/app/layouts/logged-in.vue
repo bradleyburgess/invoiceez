@@ -10,6 +10,7 @@ const initials = getUserInitials(user!);
 
 const navigationItems = [
     { label: "Businesses", to: "/businesses" },
+    { label: "Customers", to: "/customers" },
     { label: "Invoices", to: "/invoices" },
 ];
 

@@ -1,11 +1,13 @@
 import type { Page, Route } from "@playwright/test";
+import type { CustomerDto } from "~/api-client";
 import { businessOne } from "../../fixtures/businesses";
-import { customerOne } from "../../fixtures/customers";
+import { customerOne, customerTwo } from "../../fixtures/customers";
 import { invoiceOne, invoiceSummaries } from "../../fixtures/invoices";
 
 type MockState = {
   authenticated: boolean;
   loginFails: boolean;
+  customers: CustomerDto[];
 };
 
 export const user = {
@@ -41,6 +43,7 @@ export async function mockApi(page: Page, options: Partial<MockState> = {}) {
   const state: MockState = {
     authenticated: options.authenticated ?? true,
     loginFails: options.loginFails ?? false,
+    customers: [...(options.customers ?? [customerOne, customerTwo])],
   };
 
   await page.route(
@@ -120,7 +123,49 @@ export async function mockApi(page: Page, options: Partial<MockState> = {}) {
     }
 
     if (path === "/api/Customers" && method === "GET") {
-      return json(route, ok([customerOne]));
+      return json(route, ok(state.customers));
+    }
+
+    if (path === "/api/Customers" && method === "POST") {
+      const customer: CustomerDto = {
+        ...request.postDataJSON(),
+        id: "55555555-5555-4555-8555-555555555555",
+      };
+      state.customers.push(customer);
+      return json(route, ok(customer), 201);
+    }
+
+    const customerMatch = path.match(/^\/api\/Customers\/([^/]+)$/);
+    if (customerMatch) {
+      const customerId = customerMatch[1];
+      const customerIndex = state.customers.findIndex((customer) => customer.id === customerId);
+
+      if (method === "GET") {
+        if (customerIndex === -1) {
+          return json(route, { code: "NotFound", message: "Customer not found", data: null }, 404);
+        }
+        return json(route, ok(state.customers[customerIndex]));
+      }
+
+      if (method === "PUT") {
+        if (customerIndex === -1) {
+          return json(route, { code: "NotFound", message: "Customer not found", data: null }, 404);
+        }
+        const customer: CustomerDto = {
+          ...request.postDataJSON(),
+          id: customerId,
+        };
+        state.customers[customerIndex] = customer;
+        return json(route, ok(customer));
+      }
+
+      if (method === "DELETE") {
+        if (customerIndex === -1) {
+          return json(route, { code: "NotFound", message: "Customer not found", data: null }, 404);
+        }
+        state.customers.splice(customerIndex, 1);
+        return json(route, ok({}));
+      }
     }
 
     if (path === "/api/Invoices/for-me" && method === "GET") {

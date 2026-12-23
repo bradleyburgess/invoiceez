@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { SubmissionHandler } from "vee-validate";
 import { ApiResponseCode, type BusinessEditDto } from '~/api-client';
-import { makePageTitle } from "~/lib/utils";
+import type { FormActions } from "~/lib/types";
+import { makePageTitle, mapFormErrors } from "~/lib/utils";
 
 definePageMeta({ layout: 'logged-in' });
 useHead({
@@ -37,8 +37,8 @@ let initialValues: BusinessEditDto = {
 
 const onDestroy = async () => { navigateTo('/businesses'); }
 
-const onSubmit: SubmissionHandler = async (values, actions) => {
-    const _values: BusinessEditDto = (values as BusinessEditDto);
+const onSubmit = async (values: BusinessEditDto, actions: FormActions) => {
+    const _values: BusinessEditDto = values;
     const dto: BusinessEditDto = { ..._values }
     const { data } = await api.createBusiness(dto);
     if (data.code != ApiResponseCode.Ok) {
@@ -50,9 +50,7 @@ const onSubmit: SubmissionHandler = async (values, actions) => {
         })
 
         if (data.formErrors) {
-            Object.keys(data.formErrors).forEach((key) => {
-                actions.setFieldError(key as keyof BusinessEditDto, data.formErrors![key]);
-            });
+            actions.setErrors(mapFormErrors(data.formErrors));
         }
         return false;
     }

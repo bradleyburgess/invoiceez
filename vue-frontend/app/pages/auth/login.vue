@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { Field, useForm } from 'vee-validate'
-import { toTypedSchema } from '@vee-validate/zod'
 import * as z from 'zod'
 import { emailSchema, passwordSchema } from '~/lib/schemas'
 
@@ -18,32 +16,34 @@ if (auth.isLoggedIn()) {
 
 const allowRegistration = useRegistrationAllowed();
 const toast = useToast();
-const l = useLoading();
 
-const formSchema = toTypedSchema(z.object({
+const formSchema = z.object({
     email: emailSchema,
     password: passwordSchema,
-}));
-
-const form = useForm({
-    validationSchema: formSchema,
 });
 
-const onSubmit = form.handleSubmit(async (values) => {
-    l.setLoading();
+const state = reactive({
+    email: '',
+    password: '',
+});
+const isSubmitting = ref(false);
+
+async function onSubmit(event: { data: { email: string; password: string } }) {
+    isSubmitting.value = true;
     try {
-        const response = await auth.login({ email: values.email, password: values.password });
+        const response = await auth.login({
+            email: event.data.email,
+            password: event.data.password,
+        });
         if (auth.isLoggedIn()) {
-            return navigateTo('/');
+            await navigateTo('/');
+            return;
         }
         toast.add({
             title: 'Login Failed',
             description: response.message?.toString(),
             color: 'error',
             close: true,
-            'onUpdate:open': (open: boolean) => {
-                if (!open) l.setIdle();
-            },
         });
     } catch (e) {
         toast.add({
@@ -51,13 +51,11 @@ const onSubmit = form.handleSubmit(async (values) => {
             description: (e as Error)?.message?.toString(),
             color: 'error',
             close: true,
-            'onUpdate:open': (open: boolean) => {
-                if (!open) l.setIdle();
-            },
         });
+    } finally {
+        isSubmitting.value = false;
     }
-    l.setIdle();
-});
+}
 </script>
 
 <template>
@@ -70,26 +68,22 @@ const onSubmit = form.handleSubmit(async (values) => {
                 <h2 class="text-lg font-semibold">Login</h2>
                 <p class="text-muted text-sm mt-1">Login to your Invoiceez account</p>
             </template>
-            <form class="space-y-6" @submit.prevent="onSubmit">
-                <Field v-slot="{ field, errorMessage }" name="email">
-                    <UFormField label="Email" :error="errorMessage">
-                        <UInput v-bind="field" autofocus placeholder="Enter your email" class="w-full" />
-                    </UFormField>
-                </Field>
-                <Field v-slot="{ field, errorMessage }" name="password">
-                    <UFormField label="Password" :error="errorMessage">
-                        <UInput v-bind="field" type="password" placeholder="Enter your password" class="w-full" />
-                    </UFormField>
-                </Field>
-                <UButton type="submit" block :disabled="l.isLoading()" :loading="l.isLoading()">
-                    <UIcon v-if="!l.isLoading()" name="i-lucide-circle-arrow-right" />
+            <UForm :state="state" :schema="formSchema" class="space-y-6" @submit="onSubmit">
+                <UFormField label="Email" name="email">
+                    <UInput v-model="state.email" autofocus placeholder="Enter your email" class="w-full" />
+                </UFormField>
+                <UFormField label="Password" name="password">
+                    <UInput v-model="state.password" type="password" placeholder="Enter your password" class="w-full" />
+                </UFormField>
+                <UButton type="submit" block :disabled="isSubmitting" :loading="isSubmitting">
+                    <UIcon v-if="!isSubmitting" name="i-lucide-circle-arrow-right" />
                     Login
                 </UButton>
                 <p v-if="allowRegistration" class="text-center text-sm text-muted">
                     Don't have an account?
-                    <NuxtLink class="text-primary hover:underline" to="/auth/register">Register</NuxtLink>
+                    <NuxtLink to="/auth/register" class="text-primary hover:underline">Register</NuxtLink>
                 </p>
-            </form>
+            </UForm>
         </UCard>
     </div>
 </template>

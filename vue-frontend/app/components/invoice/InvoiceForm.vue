@@ -1,9 +1,6 @@
 <script setup lang="ts">
 import { CalendarDate, parseDate } from "@internationalized/date"
 import * as z from "zod";
-import { toTypedSchema } from '@vee-validate/zod';
-import { Field, Form } from 'vee-validate'
-import type { SubmissionHandler } from 'vee-validate'
 import { emailSchema, currencySchema, requiredStringSchema } from "~/lib/schemas";
 import {
     CurrencyCode,
@@ -86,20 +83,48 @@ async function downloadInvoice() {
     isDownloading.value = false;
 }
 
-const initialValues = ref<InvoiceEditDto>({
-    ...invoice,
-    invoiceDate: invoice.invoiceDate ? invoice.invoiceDate.split("T")[0] : undefined,
-    shouldSaveBusiness: !invoice.businessId,
-});
+function toFormValues(values: InvoiceEditDto): InvoiceFormValues {
+    return {
+        id: values.id ?? null,
+        invoiceNumber: values.invoiceNumber ?? '',
+        invoiceDate: values.invoiceDate ? values.invoiceDate.split("T")[0]! : '',
+        currency: values.currency ?? CurrencyCode.Usd,
+        paymentInstructions: values.paymentInstructions ?? '',
+        customerId: values.customerId ?? undefined,
+        customerName: values.customerName ?? '',
+        customerPhone: values.customerPhone ?? '',
+        customerEmail: values.customerEmail ?? '',
+        customerAddress: values.customerAddress ?? '',
+        businessId: values.businessId ?? undefined,
+        shouldSaveCustomer: values.shouldSaveCustomer ?? false,
+        businessName: values.businessName ?? '',
+        businessTagline: values.businessTagline ?? '',
+        businessEmail: values.businessEmail ?? '',
+        businessPhone: values.businessPhone ?? '',
+        businessAddress: values.businessAddress ?? '',
+        businessWebsite: values.businessWebsite ?? '',
+        shouldSaveBusiness: values.shouldSaveBusiness ?? !values.businessId,
+        paymentStatus: values.paymentStatus ?? InvoicePaymentStatus.Unpaid,
+    };
+}
 
-watch(() => invoice, (newVal) => initialValues.value = { ...newVal });
+const initialValues = ref<InvoiceFormValues>(toFormValues(invoice));
+const formRef = ref<{ clear: (path?: string) => void } | null>(null);
+const state = reactive<InvoiceFormValues>(toFormValues(invoice));
+
+watch(() => invoice, (newVal) => {
+    const values = toFormValues(newVal);
+    initialValues.value = values;
+    Object.assign(state, values);
+    formRef.value?.clear();
+});
 
 const newEntity = !invoice.id;
 const editMode = ref<boolean>(newEntity);
 const isSubmitting = ref<boolean>(false);
 
-const handleInvoiceSubmit: SubmissionHandler = async (values) => {
-    const _values = (values as InvoiceEditDto);
+async function handleInvoiceSubmit(event: { data: InvoiceFormValues }) {
+    const _values = event.data;
     const dto: InvoiceEditDto = { ..._values };
     dto.invoiceDate = new Date(dto.invoiceDate!).toISOString();
     dto.items = itemsRef.value.map((item, idx) => ({ ...item, order: idx }));
@@ -119,6 +144,44 @@ const handleInvoiceSubmit: SubmissionHandler = async (values) => {
     }
 }
 
+function cancelEdit() {
+    Object.assign(state, toFormValues(initialValues.value));
+    formRef.value?.clear();
+    editMode.value = false;
+}
+
+function onBusinessChange(value: string | undefined) {
+    if (value) {
+        const business = businesses.find(b => b.id == value);
+        state.businessId = value;
+        state.currency = business?.defaultCurrency ?? state.currency;
+        state.paymentInstructions = business?.defaultPaymentInstructions ?? '';
+        state.businessName = business?.name ?? '';
+        state.businessEmail = business?.email ?? '';
+        state.businessPhone = business?.phone ?? '';
+        state.businessAddress = business?.address ?? '';
+        state.shouldSaveBusiness = !business;
+        shouldUpdateBusinessCheckboxDisabled.value = !business;
+    } else {
+        state.businessId = undefined;
+        state.shouldSaveBusiness = true;
+        shouldUpdateBusinessCheckboxDisabled.value = true;
+    }
+}
+
+function onCustomerChange(value: string | undefined) {
+    if (value) {
+        const customer = customers.find(c => c.id == value);
+        state.customerId = value;
+        state.customerName = customer?.name ?? '';
+        state.customerEmail = customer?.email ?? '';
+        state.customerPhone = customer?.phone ?? '';
+        state.customerAddress = customer?.address ?? '';
+    } else {
+        state.customerId = undefined;
+    }
+}
+
 async function duplicateInvoice() {
     l.setLoading();
     const { data } = await api.invoices.duplicateInvoice(invoice.id!);
@@ -130,48 +193,47 @@ const shouldUpdateBusinessCheckboxDisabled = ref<boolean>(!invoice.businessId);
 // ====================================================================================================================
 // Form Schemas =======================================================================================================
 // ====================================================================================================================
-const invoiceNumberError = ref<string | null>(null);
-const formSchema = toTypedSchema(z.object({
+const formSchema = z.object({
     id: z.string().uuid().nullish(),
     invoiceNumber: z.string().min(4, "Must be at least 4 characters").refine(async (val) => {
-        const [isValid, message] = await validateInvoiceNumber(val, invoice.id);
-        if (isValid) return true;
-        invoiceNumberError.value = message;
-        return false;
-    }, { message: invoiceNumberError.value ?? "An invoice with that number already exists" }),
+        const [isValid] = await validateInvoiceNumber(val, invoice.id);
+        return isValid;
+    }, { message: "An invoice with that number already exists" }),
     invoiceDate: requiredStringSchema,
     currency: z.enum([CurrencyCode.Usd, CurrencyCode.Eur, CurrencyCode.Zar]),
     paymentInstructions: requiredStringSchema,
-    customerId: z.string().nullish(),
+    customerId: z.string().optional(),
     customerName: requiredStringSchema,
     customerPhone: requiredStringSchema,
     customerEmail: requiredStringSchema,
     customerAddress: requiredStringSchema,
-    businessId: z.string().nullish(),
+    businessId: z.string().optional(),
     shouldSaveCustomer: z.boolean().optional(),
     businessName: requiredStringSchema,
-    businessTagline: z.string().nullish(),
+    businessTagline: z.string(),
     businessEmail: emailSchema,
     businessPhone: requiredStringSchema,
     businessAddress: requiredStringSchema,
-    businessWebsite: z.string().nullish(),
+    businessWebsite: z.string(),
     shouldSaveBusiness: z.boolean().optional(),
     paymentStatus: z.enum(['Paid', 'Unpaid']),
-}));
+});
 
-const itemFormSchema = toTypedSchema(z.object({
+type InvoiceFormValues = z.infer<typeof formSchema>;
+
+const itemFormSchema = z.object({
     id: z.string().uuid().nullable(),
     description: z.string(),
     quantity: z.number().multipleOf(0.01).positive("Must be a positive number"),
     rate: currencySchema,
-}));
+});
 
-const discountFormSchema = toTypedSchema(z.object({
+const discountFormSchema = z.object({
     id: z.string().uuid().nullable(),
     description: z.string(),
     amount: currencySchema,
     type: z.enum(['Fixed', 'Percentage']),
-}));
+});
 
 // ====================================================================================================================
 // Calendar Component =================================================================================================
@@ -184,12 +246,10 @@ const getMaxCalendarValue = () => new CalendarDate(today.getFullYear() + 1, toda
 
 const datePlaceholder = ref()
 
-
-type SetFieldValues<T> = (path: string, value: T) => void;
-
-async function onGenerate(date: string, setFieldValue: SetFieldValues<string>) {
-    const result = await generateInvoiceNumber(date)
-    setFieldValue('invoiceNumber', result);
+async function onGenerate() {
+    const result = await generateInvoiceNumber(state.invoiceDate)
+    state.invoiceNumber = result;
+    formRef.value?.clear('invoiceNumber');
 }
 
 // ====================================================================================================================
@@ -201,14 +261,22 @@ const itemsRef = ref<InvoiceItemEditDto[]>(sortedInitialItems);
 const itemDialogOpen = ref<boolean>(false);
 const editItem = ref<InvoiceItemEditDto | null>(null);
 const editItemIndex = ref<number | null>(null);
+const itemFormState = reactive<Omit<InvoiceItemEditDto, 'description'> & { description: string }>({
+    id: blankUuid(),
+    description: '',
+    quantity: undefined,
+    rate: undefined,
+    order: 0,
+});
 
 function openItemDialog(index: number | null) {
     if (index != null) {
         editItemIndex.value = index;
         editItem.value = { ...itemsRef.value[index]! };
     } else {
-        editItem.value = { id: blankUuid(), description: undefined, quantity: undefined, rate: undefined, order: itemsRef.value.length };
+        editItem.value = { id: blankUuid(), description: '', quantity: undefined, rate: undefined, order: itemsRef.value.length };
     }
+    Object.assign(itemFormState, editItem.value);
     itemDialogOpen.value = true;
 }
 
@@ -223,21 +291,24 @@ function removeItem(idx: number) {
     itemsRef.value = itemsRef.value.filter((it, i) => i != idx);
 }
 
-async function handleItemDialogSubmit(values: InvoiceItemEditDto) {
+async function handleItemDialogSubmit(event: { data: InvoiceItemEditDto }) {
+    const values = event.data;
     if (editItemIndex.value == null) {
-        itemsRef.value.push({ ...values, invoiceId: invoice.id ?? blankUuid() });
+        itemsRef.value.push({ ...values, order: itemsRef.value.length, invoiceId: invoice.id ?? blankUuid() });
     } else {
-        itemsRef.value[editItemIndex.value] = { ...values, invoiceId: invoice.id ?? blankUuid() };
+        itemsRef.value[editItemIndex.value] = {
+            ...itemsRef.value[editItemIndex.value]!,
+            ...values,
+            invoiceId: invoice.id ?? blankUuid(),
+        };
     }
     editItem.value = null;
     editItemIndex.value = null;
     itemDialogOpen.value = false;
 }
 
-const selectedCurrencyRef = ref<CurrencyCode | undefined>(invoice.currency);
-
 function makeItemText(item: InvoiceItemEditDto) {
-    return `${item.quantity ?? 0} @ ${c.format(item.rate ?? 0, selectedCurrencyRef.value)}`;
+    return `${item.quantity ?? 0} @ ${c.format(item.rate ?? 0, state.currency)}`;
 }
 
 // ====================================================================================================================
@@ -248,14 +319,21 @@ const discountsRef = ref<InvoiceDiscountEditDto[]>([...invoice.discounts ?? []])
 const discountDialogOpen = ref<boolean>(false);
 const editDiscount = ref<InvoiceDiscountEditDto | null>(null);
 const editDiscountIndex = ref<number | null>(null);
+const discountFormState = reactive<Omit<InvoiceDiscountEditDto, 'description'> & { description: string }>({
+    id: blankUuid(),
+    description: '',
+    amount: undefined,
+    type: undefined,
+});
 
 function openDiscountDialog(index: number | null) {
     if (index != null) {
         editDiscountIndex.value = index;
         editDiscount.value = { ...discountsRef.value[index]! };
     } else {
-        editDiscount.value = { id: blankUuid(), description: undefined, amount: undefined, type: undefined };
+        editDiscount.value = { id: blankUuid(), description: '', amount: undefined, type: undefined };
     }
+    Object.assign(discountFormState, editDiscount.value);
     discountDialogOpen.value = true;
 }
 
@@ -270,11 +348,16 @@ function removeDiscount(idx: number) {
     discountsRef.value = discountsRef.value.filter((it, i) => i != idx);
 }
 
-async function handleDiscountDialogSubmit(values: InvoiceDiscountEditDto) {
+async function handleDiscountDialogSubmit(event: { data: InvoiceDiscountEditDto }) {
+    const values = event.data;
     if (editDiscountIndex.value == null) {
         discountsRef.value.push({ ...values, invoiceId: invoice.id ?? blankUuid() });
     } else {
-        discountsRef.value[editDiscountIndex.value] = { ...values, invoiceId: invoice.id ?? blankUuid() };
+        discountsRef.value[editDiscountIndex.value] = {
+            ...discountsRef.value[editDiscountIndex.value]!,
+            ...values,
+            invoiceId: invoice.id ?? blankUuid(),
+        };
     }
     editDiscount.value = null;
     editDiscountIndex.value = null;
@@ -284,7 +367,7 @@ async function handleDiscountDialogSubmit(values: InvoiceDiscountEditDto) {
 function makeDiscountText(discount: InvoiceDiscountEditDto) {
     if (discount.type == InvoiceDiscountType.Percentage)
         return `${discount.amount?.toFixed(2)}%`;
-    return c.format(discount.amount ?? 0, selectedCurrencyRef.value);
+    return c.format(discount.amount ?? 0, state.currency);
 }
 
 async function deleteInvoice() {
@@ -297,11 +380,8 @@ async function deleteInvoice() {
 </script>
 
 <template>
-    <Form v-slot="{ resetForm, setFieldValue, values: invoiceValues }" class="h-full flex justify-center"
-        :initial-values="initialValues" :validation-schema="formSchema" @submit="handleInvoiceSubmit">
-        <Field v-slot="{ field }" name="id">
-            <input type="hidden" v-bind="field">
-        </Field>
+    <UForm ref="formRef" :state="state" :schema="formSchema" class="h-full flex justify-center"
+        @submit="handleInvoiceSubmit">
         <UCard class="w-full max-w-md mx-auto">
             <template #header>
                 <div class="flex justify-between items-center gap-2">
@@ -324,8 +404,7 @@ async function deleteInvoice() {
                             <UIcon name="i-lucide-save" />
                         </UButton>
                         <UButton v-if="editMode && !newEntity" type="button" color="neutral" variant="outline" square
-                            aria-label="Cancel Edit"
-                            @click="() => { resetForm({ values: initialValues }); editMode = false }">
+                            aria-label="Cancel Edit" @click="cancelEdit">
                             <UIcon name="i-lucide-undo" />
                         </UButton>
                         <template v-if="!newEntity && !editMode">
@@ -343,193 +422,139 @@ async function deleteInvoice() {
             </template>
 
             <div class="space-y-5">
-                <Field v-slot="{ componentField, errorMessage }" name="businessId">
-                    <UFormField label="Business" :error="errorMessage">
-                        <USelect v-bind="componentField" :items="businessItems" :disabled="!editMode"
-                            placeholder="Select the business of the invoice" class="w-full" @update:model-value="(v) => {
-                                if (v) {
-                                    const business = businesses.find(b => b.id == v);
-                                    setFieldValue('businessId', v);
-                                    setFieldValue('currency', business?.defaultCurrency);
-                                    setFieldValue('paymentInstructions', business?.defaultPaymentInstructions ?? '');
-                                    setFieldValue('businessName', business?.name ?? '');
-                                    setFieldValue('businessEmail', business?.email ?? '');
-                                    setFieldValue('businessPhone', business?.phone ?? '');
-                                    setFieldValue('businessAddress', business?.address ?? '');
-                                    setFieldValue('shouldSaveBusiness', !business);
-                                    shouldUpdateBusinessCheckboxDisabled = !business;
-                                } else {
-                                    setFieldValue('businessId', undefined);
-                                    setFieldValue('shouldSaveBusiness', true);
-                                    shouldUpdateBusinessCheckboxDisabled = true;
-                                }
-                            }" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Business" name="businessId">
+                    <USelect v-model="state.businessId" :items="businessItems" :disabled="!editMode"
+                        placeholder="Select the business of the invoice" class="w-full"
+                        @update:model-value="onBusinessChange" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="businessName">
-                    <UFormField label="Business Name" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter business name" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Business Name" name="businessName">
+                    <UInput v-model="state.businessName" placeholder="Enter business name" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="businessTagline">
-                    <UFormField label="Business Tagline" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter business tagline" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Business Tagline" name="businessTagline">
+                    <UInput v-model="state.businessTagline" placeholder="Enter business tagline" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="businessEmail">
-                    <UFormField label="Business Email" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter business email" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Business Email" name="businessEmail">
+                    <UInput v-model="state.businessEmail" placeholder="Enter business email" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="businessPhone">
-                    <UFormField label="Business Phone" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter business phone" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Business Phone" name="businessPhone">
+                    <UInput v-model="state.businessPhone" placeholder="Enter business phone" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="businessWebsite">
-                    <UFormField label="Business Website" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter business website" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Business Website" name="businessWebsite">
+                    <UInput v-model="state.businessWebsite" placeholder="Enter business website" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="businessAddress">
-                    <UFormField label="Business Address" :error="errorMessage">
-                        <UTextarea v-bind="field" class="w-full" placeholder="Enter business address" :disabled="!editMode" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Business Address" name="businessAddress">
+                    <UTextarea v-model="state.businessAddress" class="w-full" placeholder="Enter business address"
+                        :disabled="!editMode" />
+                </UFormField>
 
-                <Field v-if="editMode" v-slot="{ value, handleChange, errorMessage }" type="checkbox"
-                    name="shouldSaveBusiness">
-                    <UFormField :error="errorMessage">
-                        <UCheckbox :disabled="!editMode || shouldUpdateBusinessCheckboxDisabled"
-                            :model-value="Boolean(value)" @update:model-value="handleChange">
-                            <template #label>
-                                <span :class="{ 'text-muted': shouldUpdateBusinessCheckboxDisabled }">Save Business</span>
-                            </template>
-                            <template #description>
-                                This will create new business or update an existing business with new details.
-                            </template>
-                        </UCheckbox>
-                    </UFormField>
-                </Field>
+                <UFormField v-if="editMode" name="shouldSaveBusiness">
+                    <UCheckbox :model-value="Boolean(state.shouldSaveBusiness)"
+                        :disabled="!editMode || shouldUpdateBusinessCheckboxDisabled"
+                        @update:model-value="(value) => { state.shouldSaveBusiness = Boolean(value) }">
+                        <template #label>
+                            <span :class="{ 'text-muted': shouldUpdateBusinessCheckboxDisabled }">Save Business</span>
+                        </template>
+                        <template #description>
+                            This will create new business or update an existing business with new details.
+                        </template>
+                    </UCheckbox>
+                </UFormField>
 
-                <Field v-slot="{ componentField, errorMessage }" v-model="selectedCurrencyRef" name="currency">
-                    <UFormField label="Currency" :error="errorMessage">
-                        <USelect v-bind="componentField" :items="currencyItems" :disabled="!editMode"
-                            placeholder="Select a currency for the invoice" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Currency" name="currency">
+                    <USelect v-model="state.currency" :items="currencyItems" :disabled="!editMode"
+                        placeholder="Select a currency for the invoice" class="w-full" />
+                </UFormField>
 
                 <div class="flex justify-between gap-4">
-                    <Field v-slot="{ errorMessage }" name="invoiceDate">
-                        <UFormField label="Invoice Date" :error="errorMessage">
-                            <UPopover>
-                                <UButton color="neutral" variant="outline" :disabled="!editMode" class="w-[240px] justify-start">
-                                    {{ displayDate(invoiceValues.invoiceDate) }}
-                                    <UIcon name="i-lucide-calendar" class="ms-auto size-4" />
-                                </UButton>
-                                <template #content>
-                                    <UCalendar v-model:placeholder="datePlaceholder" :min-value="getMinCalendarValue()"
-                                        :max-value="getMaxCalendarValue()"
-                                        :model-value="invoiceValues.invoiceDate ? parseDate(invoiceValues.invoiceDate) : undefined"
-                                        calendar-label="Invoice date" initial-focus :week-starts-on="1"
-                                        :prevent-deselect="true" @update:model-value="(v) => {
-                                            setFieldValue('invoiceDate', v ? v.toString() : undefined)
-                                        }" />
-                                </template>
-                            </UPopover>
-                        </UFormField>
-                    </Field>
+                    <UFormField label="Invoice Date" name="invoiceDate">
+                        <UPopover>
+                            <UButton type="button" color="neutral" variant="outline" :disabled="!editMode"
+                                class="w-[240px] justify-start">
+                                {{ displayDate(state.invoiceDate) }}
+                                <UIcon name="i-lucide-calendar" class="ms-auto size-4" />
+                            </UButton>
+                            <template #content>
+                                <UCalendar v-model:placeholder="datePlaceholder" :min-value="getMinCalendarValue()"
+                                    :max-value="getMaxCalendarValue()"
+                                    :model-value="state.invoiceDate ? parseDate(state.invoiceDate) : undefined"
+                                    calendar-label="Invoice date" initial-focus :week-starts-on="1"
+                                    :prevent-deselect="true"
+                                    @update:model-value="(value) => { state.invoiceDate = value ? value.toString() : '' }" />
+                            </template>
+                        </UPopover>
+                    </UFormField>
 
-                    <Field v-if="!newEntity" v-slot="{ errorMessage }" name="paymentStatus">
-                        <UFormField label="Paid" :error="errorMessage">
-                            <USwitch :disabled="!editMode"
-                                :model-value="invoiceValues.paymentStatus === InvoicePaymentStatus.Paid"
-                                @update:model-value="(v) => setFieldValue('paymentStatus', v ? InvoicePaymentStatus.Paid : InvoicePaymentStatus.Unpaid)" />
-                        </UFormField>
-                    </Field>
+                    <UFormField v-if="!newEntity" label="Paid" name="paymentStatus">
+                        <USwitch :disabled="!editMode"
+                            :model-value="state.paymentStatus === InvoicePaymentStatus.Paid"
+                            @update:model-value="(value) => { state.paymentStatus = value ? InvoicePaymentStatus.Paid : InvoicePaymentStatus.Unpaid }" />
+                    </UFormField>
                 </div>
 
-                <Field v-slot="{ field, errorMessage }" name="invoiceNumber">
-                    <UFormField label="Invoice Number" :error="errorMessage">
-                        <div class="flex gap-4 items-start">
-                            <UInput v-bind="field" placeholder="Enter the invoice number" :disabled="!editMode"
-                                class="flex-1" />
-                            <UButton v-if="editMode" type="button" @click="onGenerate(invoiceValues.invoiceDate, setFieldValue)">
-                                <UIcon name="i-lucide-refresh-cw" />
-                                Generate
-                            </UButton>
-                        </div>
-                    </UFormField>
-                </Field>
+                <UFormField label="Invoice Number" name="invoiceNumber">
+                    <div class="flex gap-4 items-start">
+                        <UInput v-model="state.invoiceNumber" placeholder="Enter the invoice number" :disabled="!editMode"
+                            class="flex-1" />
+                        <UButton v-if="editMode" type="button" @click="onGenerate">
+                            <UIcon name="i-lucide-refresh-cw" />
+                            Generate
+                        </UButton>
+                    </div>
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="paymentInstructions">
-                    <UFormField label="Payment Instructions" :error="errorMessage">
-                        <UTextarea v-bind="field" class="w-full" placeholder="Enter payment instructions"
-                            :disabled="!editMode" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Payment Instructions" name="paymentInstructions">
+                    <UTextarea v-model="state.paymentInstructions" class="w-full" placeholder="Enter payment instructions"
+                        :disabled="!editMode" />
+                </UFormField>
 
                 <USeparator />
 
-                <Field v-slot="{ componentField, errorMessage }" name="customerId">
-                    <UFormField label="Customer" :error="errorMessage">
-                        <USelect v-bind="componentField" :items="customerItems" :disabled="!editMode"
-                            placeholder="Select a saved customer for the invoice" class="w-full" @update:model-value="(v) => {
-                                if (v) {
-                                    const customer = customers.find(c => c.id == v);
-                                    setFieldValue('customerId', v);
-                                    setFieldValue('customerName', customer?.name ?? '');
-                                    setFieldValue('customerEmail', customer?.email ?? '');
-                                    setFieldValue('customerPhone', customer?.phone ?? '');
-                                    setFieldValue('customerAddress', customer?.address ?? '');
-                                } else {
-                                    setFieldValue('customerId', null);
-                                }
-                            }" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Customer" name="customerId">
+                    <USelect v-model="state.customerId" :items="customerItems" :disabled="!editMode"
+                        placeholder="Select a saved customer for the invoice" class="w-full"
+                        @update:model-value="onCustomerChange" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="customerName">
-                    <UFormField label="Customer Name" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter customer name" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Customer Name" name="customerName">
+                    <UInput v-model="state.customerName" placeholder="Enter customer name" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="customerEmail">
-                    <UFormField label="Customer Email" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter customer email" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Customer Email" name="customerEmail">
+                    <UInput v-model="state.customerEmail" placeholder="Enter customer email" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="customerPhone">
-                    <UFormField label="Customer Phone" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter customer phone" :disabled="!editMode" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Customer Phone" name="customerPhone">
+                    <UInput v-model="state.customerPhone" placeholder="Enter customer phone" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="customerAddress">
-                    <UFormField label="Customer Address" :error="errorMessage">
-                        <UTextarea v-bind="field" class="w-full" placeholder="Enter customer address" :disabled="!editMode" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Customer Address" name="customerAddress">
+                    <UTextarea v-model="state.customerAddress" class="w-full" placeholder="Enter customer address"
+                        :disabled="!editMode" />
+                </UFormField>
 
-                <Field v-if="editMode" v-slot="{ value, handleChange, errorMessage }" type="checkbox"
-                    name="shouldSaveCustomer">
-                    <UFormField :error="errorMessage">
-                        <UCheckbox :model-value="Boolean(value)" @update:model-value="handleChange">
-                            <template #label>Save Customer</template>
-                            <template #description>
-                                This will create new customers or update existing customers with new details.
-                            </template>
-                        </UCheckbox>
-                    </UFormField>
-                </Field>
+                <UFormField v-if="editMode" name="shouldSaveCustomer">
+                    <UCheckbox :model-value="Boolean(state.shouldSaveCustomer)"
+                        @update:model-value="(value) => { state.shouldSaveCustomer = Boolean(value) }">
+                        <template #label>Save Customer</template>
+                        <template #description>
+                            This will create new customers or update existing customers with new details.
+                        </template>
+                    </UCheckbox>
+                </UFormField>
 
                 <USeparator />
 
@@ -559,30 +584,24 @@ async function deleteInvoice() {
                 </VueDraggable>
                 <UModal v-model:open="itemDialogOpen" :title="`${editItemIndex != null ? 'Edit' : 'Add'} Item`">
                     <template #body>
-                    <Form v-if="editItem" :initial-values="editItem" :validation-schema="itemFormSchema"
-                        class="space-y-5" @submit="handleItemDialogSubmit">
-                        <Field v-slot="{ field }" name="id">
-                            <input type="hidden" v-bind="field">
-                        </Field>
-                        <Field v-slot="{ field, errorMessage }" name="description">
-                            <UFormField label="Description" :error="errorMessage">
-                                <UInput v-bind="field" autofocus placeholder="Enter item description" class="w-full" />
+                        <UForm v-if="editItem" :state="itemFormState" :schema="itemFormSchema" class="space-y-5"
+                            @submit="handleItemDialogSubmit">
+                            <UFormField label="Description" name="description">
+                                <UInput v-model="itemFormState.description" autofocus placeholder="Enter item description"
+                                    class="w-full" />
                             </UFormField>
-                        </Field>
-                        <Field v-slot="{ field, errorMessage }" name="quantity">
-                            <UFormField label="Quantity" :error="errorMessage">
-                                <UInput v-bind="field" type="number" placeholder="Enter item quantity" class="w-full" />
+                            <UFormField label="Quantity" name="quantity">
+                                <UInput v-model="itemFormState.quantity" type="number" placeholder="Enter item quantity"
+                                    class="w-full" />
                             </UFormField>
-                        </Field>
-                        <Field v-slot="{ field, errorMessage }" name="rate">
-                            <UFormField label="Rate" :error="errorMessage">
-                                <UInput v-bind="field" type="number" placeholder="Enter item rate / unit price" class="w-full" />
+                            <UFormField label="Rate" name="rate">
+                                <UInput v-model="itemFormState.rate" type="number"
+                                    placeholder="Enter item rate / unit price" class="w-full" />
                             </UFormField>
-                        </Field>
-                        <UButton type="submit" block>
-                            <UIcon name="i-lucide-save" /> Save
-                        </UButton>
-                    </Form>
+                            <UButton type="submit" block>
+                                <UIcon name="i-lucide-save" /> Save
+                            </UButton>
+                        </UForm>
                     </template>
                 </UModal>
                 <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
@@ -611,31 +630,24 @@ async function deleteInvoice() {
                 <UModal v-model:open="discountDialogOpen"
                     :title="`${editDiscountIndex != null ? 'Edit' : 'Add'} Discount`">
                     <template #body>
-                    <Form v-if="editDiscount" :initial-values="editDiscount" :validation-schema="discountFormSchema"
-                        class="space-y-5" @submit="handleDiscountDialogSubmit">
-                        <Field v-slot="{ field }" name="id">
-                            <input type="hidden" v-bind="field">
-                        </Field>
-                        <Field v-slot="{ field, errorMessage }" name="description">
-                            <UFormField label="Description" :error="errorMessage">
-                                <UInput v-bind="field" autofocus placeholder="Enter discount description" class="w-full" />
+                        <UForm v-if="editDiscount" :state="discountFormState" :schema="discountFormSchema"
+                            class="space-y-5" @submit="handleDiscountDialogSubmit">
+                            <UFormField label="Description" name="description">
+                                <UInput v-model="discountFormState.description" autofocus
+                                    placeholder="Enter discount description" class="w-full" />
                             </UFormField>
-                        </Field>
-                        <Field v-slot="{ field, errorMessage }" name="amount">
-                            <UFormField label="Amount" :error="errorMessage">
-                                <UInput v-bind="field" type="number" placeholder="Enter discount amount" class="w-full" />
+                            <UFormField label="Amount" name="amount">
+                                <UInput v-model="discountFormState.amount" type="number"
+                                    placeholder="Enter discount amount" class="w-full" />
                             </UFormField>
-                        </Field>
-                        <Field v-slot="{ componentField, errorMessage }" name="type">
-                            <UFormField label="Type" :error="errorMessage">
-                                <USelect v-bind="componentField" :items="discountTypeItems"
+                            <UFormField label="Type" name="type">
+                                <USelect v-model="discountFormState.type" :items="discountTypeItems"
                                     placeholder="Select a discount type" class="w-full" />
                             </UFormField>
-                        </Field>
-                        <UButton type="submit" block>
-                            <UIcon name="i-lucide-save" /> Save
-                        </UButton>
-                    </Form>
+                            <UButton type="submit" block>
+                                <UIcon name="i-lucide-save" /> Save
+                            </UButton>
+                        </UForm>
                     </template>
                 </UModal>
                 <UButton v-if="editMode" type="button" color="neutral" variant="soft" block
@@ -648,7 +660,7 @@ async function deleteInvoice() {
                 <div class="w-full flex justify-between flex-wrap">
                     <h2 class="text-2xl font-bold">Total:</h2>
                     <p class="text-2xl font-bold">{{ c.format(calculateInvoiceTotal(itemsRef, discountsRef),
-                        invoice.currency) }}
+                        state.currency) }}
                     </p>
                 </div>
 
@@ -657,8 +669,7 @@ async function deleteInvoice() {
                         <UIcon v-if="!isSubmitting" name="i-lucide-save" />
                         Save
                     </UButton>
-                    <UButton type="button" block color="neutral" variant="outline"
-                        @click="() => { resetForm({ values: initialValues }); editMode = false }">
+                    <UButton type="button" block color="neutral" variant="outline" @click="cancelEdit">
                         <UIcon name="i-lucide-undo" /> Cancel Edit
                     </UButton>
                 </UFieldGroup>
@@ -674,5 +685,5 @@ async function deleteInvoice() {
                 </UFieldGroup>
             </div>
         </UCard>
-    </Form>
+    </UForm>
 </template>

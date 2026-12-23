@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import * as z from "zod";
-import { toTypedSchema } from '@vee-validate/zod';
-import { Field, Form } from 'vee-validate'
-import type { SubmissionHandler } from 'vee-validate'
 import { emailSchema } from "~/lib/schemas";
 import type { BusinessEditDto } from "~/api-client";
+import type { FormActions, FormFieldError } from "~/lib/types";
 
-const formSchema = toTypedSchema(z.object({
+const formSchema = z.object({
     name: z.string().min(1, "Required").max(128, "Name must be less than 128 characters"),
-    tagline: z.string().nullish(),
+    tagline: z.string(),
     address: z.string().max(512, "Address must be less than 512 characters"),
     email: emailSchema,
     phone: z.string().max(32, "Phone must be less than 32 characters"),
-    website: z.string().max(128, "Website must be less than 128 characters").nullish(),
+    website: z.string().max(128, "Website must be less than 128 characters"),
     defaultCurrency: z.enum(["USD", "EUR", "ZAR"]),
-    defaultPaymentInstructions: z.string().nullish(),
-}));
+    defaultPaymentInstructions: z.string(),
+});
+
+type BusinessFormValues = z.infer<typeof formSchema>;
 
 const currencyItems = Currencies.map((currency) => ({
     label: `${currency.code} - ${currency.display}`,
@@ -23,31 +23,62 @@ const currencyItems = Currencies.map((currency) => ({
 }));
 
 const { onSubmit, onDestroy, initialValues, newEntity } = defineProps<{
-    onSubmit: SubmissionHandler,
+    onSubmit: (values: BusinessEditDto, actions: FormActions) => unknown,
     onDestroy: () => Promise<void>,
     initialValues: BusinessEditDto,
     newEntity: boolean
 }>();
 
+function toFormValues(values: BusinessEditDto): BusinessFormValues {
+    return {
+        name: values.name ?? '',
+        tagline: values.tagline ?? '',
+        address: values.address ?? '',
+        email: values.email ?? '',
+        phone: values.phone ?? '',
+        website: values.website ?? '',
+        defaultCurrency: values.defaultCurrency ?? 'USD',
+        defaultPaymentInstructions: values.defaultPaymentInstructions ?? '',
+    };
+}
+
+const formRef = ref<{
+    setErrors: (errors: FormFieldError[]) => void;
+    clear: (path?: string) => void;
+} | null>(null);
+const state = reactive<BusinessFormValues>(toFormValues(initialValues));
 const editMode = ref<boolean>(newEntity ? true : false);
 const isSubmitting = ref<boolean>(false);
 
-const handleSubmit: SubmissionHandler = async (values, actions) => {
+watch(() => initialValues, (values) => {
+    Object.assign(state, toFormValues(values));
+    formRef.value?.clear();
+}, { deep: true });
+
+async function handleSubmit(event: { data: BusinessEditDto }) {
     isSubmitting.value = true;
     try {
-        const result = await onSubmit(values, actions);
+        const result = await onSubmit(event.data, {
+            setErrors: (errors) => formRef.value?.setErrors(errors),
+        });
         if (!newEntity && result !== false) {
             editMode.value = false;
         }
     } finally {
         isSubmitting.value = false;
     }
-};
+}
+
+function cancelEdit() {
+    Object.assign(state, toFormValues(initialValues));
+    formRef.value?.clear();
+    editMode.value = false;
+}
 </script>
 
 <template>
-    <Form v-slot="{ resetForm }" class="h-full flex items-center justify-center" :initial-values="initialValues"
-        :validation-schema="formSchema" @submit="handleSubmit">
+    <UForm ref="formRef" :state="state" :schema="formSchema" class="h-full flex items-center justify-center"
+        @submit="handleSubmit">
         <UCard class="w-full max-w-md mx-auto">
             <template #header>
                 <div class="flex justify-between items-center gap-2">
@@ -66,8 +97,7 @@ const handleSubmit: SubmissionHandler = async (values, actions) => {
                             </UButton>
                         </ConfirmDialog>
                         <UButton v-if="editMode && !newEntity" type="button" color="neutral" variant="outline" square
-                            aria-label="Cancel Edit"
-                            @click="() => { resetForm({ values: initialValues }); editMode = false }">
+                            aria-label="Cancel Edit" @click="cancelEdit">
                             <UIcon name="i-lucide-undo" />
                         </UButton>
                         <UButton v-if="!newEntity && !editMode" type="button" color="neutral" variant="outline" square
@@ -79,62 +109,46 @@ const handleSubmit: SubmissionHandler = async (values, actions) => {
             </template>
 
             <div class="space-y-5">
-                <Field v-slot="{ field, errorMessage }" name="name">
-                    <UFormField label="Name" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter your business name" :disabled="!editMode"
-                            class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Name" name="name">
+                    <UInput v-model="state.name" placeholder="Enter your business name" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="tagline">
-                    <UFormField label="Tagline" :error="errorMessage" help="Optional">
-                        <UInput v-bind="field" placeholder="Enter your business tagline" :disabled="!editMode"
-                            class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Tagline" name="tagline" help="Optional">
+                    <UInput v-model="state.tagline" placeholder="Enter your business tagline" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ componentField, errorMessage }" name="defaultCurrency">
-                    <UFormField label="Default Currency" :error="errorMessage">
-                        <USelect v-bind="componentField" :items="currencyItems" :disabled="!editMode"
-                            placeholder="Select a default currency for the business" class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Default Currency" name="defaultCurrency">
+                    <USelect v-model="state.defaultCurrency" :items="currencyItems" :disabled="!editMode"
+                        placeholder="Select a default currency for the business" class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="address">
-                    <UFormField label="Address" :error="errorMessage">
-                        <UTextarea v-bind="field" class="w-full" placeholder="Enter your business address"
-                            :disabled="!editMode" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Address" name="address">
+                    <UTextarea v-model="state.address" class="w-full" placeholder="Enter your business address"
+                        :disabled="!editMode" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="email">
-                    <UFormField label="Email" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter your business email" :disabled="!editMode"
-                            class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Email" name="email">
+                    <UInput v-model="state.email" placeholder="Enter your business email" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="phone">
-                    <UFormField label="Phone" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter your business phone" :disabled="!editMode"
-                            class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Phone" name="phone">
+                    <UInput v-model="state.phone" placeholder="Enter your business phone" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="website">
-                    <UFormField label="Website" :error="errorMessage">
-                        <UInput v-bind="field" placeholder="Enter your business website" :disabled="!editMode"
-                            class="w-full" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Website" name="website">
+                    <UInput v-model="state.website" placeholder="Enter your business website" :disabled="!editMode"
+                        class="w-full" />
+                </UFormField>
 
-                <Field v-slot="{ field, errorMessage }" name="defaultPaymentInstructions">
-                    <UFormField label="Default Payment Instructions" :error="errorMessage"
-                        help="You can include bank information, PayPal, etc.">
-                        <UTextarea v-bind="field" class="w-full" placeholder="Enter your default payment instructions"
-                            :disabled="!editMode" />
-                    </UFormField>
-                </Field>
+                <UFormField label="Default Payment Instructions" name="defaultPaymentInstructions"
+                    help="You can include bank information, PayPal, etc.">
+                    <UTextarea v-model="state.defaultPaymentInstructions" class="w-full"
+                        placeholder="Enter your default payment instructions" :disabled="!editMode" />
+                </UFormField>
 
                 <UButton v-if="editMode" type="submit" block :disabled="isSubmitting" :loading="isSubmitting">
                     <UIcon v-if="!isSubmitting" name="i-lucide-save" />
@@ -142,5 +156,5 @@ const handleSubmit: SubmissionHandler = async (values, actions) => {
                 </UButton>
             </div>
         </UCard>
-    </Form>
+    </UForm>
 </template>

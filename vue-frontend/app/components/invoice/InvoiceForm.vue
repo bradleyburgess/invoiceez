@@ -457,8 +457,8 @@ async function deleteInvoice() {
                             </UFormField>
 
                             <UFormField label="Business Address" name="businessAddress">
-                                <UTextarea v-model="state.businessAddress" class="w-full" placeholder="Enter business address"
-                                    :disabled="!editMode" />
+                                <UTextarea v-model="state.businessAddress" class="w-full" :ui="{ base: 'resize-none' }"
+                                    placeholder="Enter business address" :disabled="!editMode" />
                             </UFormField>
 
                             <UFormField v-if="editMode" name="shouldSaveBusiness">
@@ -482,8 +482,8 @@ async function deleteInvoice() {
 
                         <div class="space-y-5 order-4">
                             <UFormField label="Payment Instructions" name="paymentInstructions">
-                                <UTextarea v-model="state.paymentInstructions" class="w-full" placeholder="Enter payment instructions"
-                                    :disabled="!editMode" />
+                                <UTextarea v-model="state.paymentInstructions" class="w-full" :ui="{ base: 'resize-none' }"
+                                    placeholder="Enter payment instructions" :disabled="!editMode" />
                             </UFormField>
                         </div>
                     </div>
@@ -555,8 +555,8 @@ async function deleteInvoice() {
                             </UFormField>
 
                             <UFormField label="Customer Address" name="customerAddress">
-                                <UTextarea v-model="state.customerAddress" class="w-full" placeholder="Enter customer address"
-                                    :disabled="!editMode" />
+                                <UTextarea v-model="state.customerAddress" class="w-full" :ui="{ base: 'resize-none' }"
+                                    placeholder="Enter customer address" :disabled="!editMode" />
                             </UFormField>
 
                             <UFormField v-if="editMode" name="shouldSaveCustomer">

@@ -9,18 +9,19 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using TestDatabase = Api.Tests.Support.TestDatabase;
 
 namespace Api.Tests;
 
 public class CustomersControllerTests
 {
-    private static readonly Guid CurrentUserId = Guid.Parse("11111111-1111-4111-8111-111111111111");
-    private static readonly Guid OtherUserId = Guid.Parse("22222222-2222-4222-8222-222222222222");
+    private static readonly Guid CurrentUserId = Support.TestDatabase.CurrentUserId;
+    private static readonly Guid OtherUserId = Support.TestDatabase.OtherUserId;
 
     private static CustomersController CreateController(TestDatabase database, IUserContextService? userContext = null) =>
         new(
             database.Context,
-            userContext ?? new StubUserContextService(CurrentUserId),
+            userContext ?? new Support.StubUserContextService(CurrentUserId),
             NullLogger<CustomersController>.Instance
         );
 
@@ -214,7 +215,7 @@ public class CustomersControllerTests
         var customer = MakeCustomer(CurrentUserId, "Customer");
         database.Context.Customers.Add(customer);
         await database.Context.SaveChangesAsync();
-        var controller = CreateController(database, new FailingUserContextService());
+        var controller = CreateController(database, new Support.FailingUserContextService());
 
         Assert.IsType<UnauthorizedObjectResult>((await controller.GetCustomers()).Result);
         Assert.IsType<UnauthorizedObjectResult>((await controller.GetCustomer(customer.Id)).Result);
@@ -223,75 +224,4 @@ public class CustomersControllerTests
         Assert.IsType<UnauthorizedObjectResult>((await controller.DeleteCustomer(customer.Id)).Result);
     }
 
-    private sealed class StubUserContextService(Guid userId) : IUserContextService
-    {
-        public Result<Guid> GetUserId() => Result<Guid>.Success(userId);
-
-        public Task<Result<User>> GetUserAsync() =>
-            Task.FromResult(Result<User>.Success(new User { Id = userId }));
-    }
-
-    private sealed class FailingUserContextService : IUserContextService
-    {
-        public Result<Guid> GetUserId() => Result<Guid>.Failure("Unauthorized");
-
-        public Task<Result<User>> GetUserAsync() =>
-            Task.FromResult(Result<User>.Failure("Unauthorized"));
-    }
-
-    private sealed class TestDatabase : IAsyncDisposable
-    {
-        private readonly SqliteConnection _connection;
-
-        private TestDatabase(SqliteConnection connection, AppDbContext context)
-        {
-            _connection = connection;
-            Context = context;
-        }
-
-        public AppDbContext Context { get; }
-
-        public static async Task<TestDatabase> CreateAsync()
-        {
-            var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
-            await connection.OpenAsync();
-            var options = new DbContextOptionsBuilder<AppDbContext>()
-                .UseSqlite(connection)
-                .Options;
-            var context = new AppDbContext(options);
-            await context.Database.EnsureCreatedAsync();
-
-            context.Users.AddRange(
-                new User
-                {
-                    Id = CurrentUserId,
-                    UserName = "current@example.test",
-                    NormalizedUserName = "CURRENT@EXAMPLE.TEST",
-                    Email = "current@example.test",
-                    NormalizedEmail = "CURRENT@EXAMPLE.TEST",
-                    FirstName = "Current",
-                    LastName = "User",
-                },
-                new User
-                {
-                    Id = OtherUserId,
-                    UserName = "other@example.test",
-                    NormalizedUserName = "OTHER@EXAMPLE.TEST",
-                    Email = "other@example.test",
-                    NormalizedEmail = "OTHER@EXAMPLE.TEST",
-                    FirstName = "Other",
-                    LastName = "User",
-                }
-            );
-            await context.SaveChangesAsync();
-
-            return new TestDatabase(connection, context);
-        }
-
-        public async ValueTask DisposeAsync()
-        {
-            await Context.DisposeAsync();
-            await _connection.DisposeAsync();
-        }
-    }
 }

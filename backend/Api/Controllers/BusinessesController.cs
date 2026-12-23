@@ -50,6 +50,13 @@ public class BusinessesController(
     public async Task<ActionResult<ApiResponse<BusinessDto>>> GetBusiness(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
+        {
+            return Unauthorized(ApiResponse<BusinessDto>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
+            ));
+        }
         var business = await dbContext.Businesses
             .Where(b => b.Id == id && b.UserId == userIdResult.Value)
             .Select(b => b.MapToDto())
@@ -93,6 +100,13 @@ public class BusinessesController(
     public async Task<ActionResult<ApiResponse<EmptyDto>>> DeleteBusiness(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
+        {
+            return Unauthorized(ApiResponse<EmptyDto>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
+            ));
+        }
         var business = await dbContext.Businesses
             .Where(b => b.Id == id && b.UserId == userIdResult.Value)
             .FirstOrDefaultAsync();
@@ -114,6 +128,13 @@ public class BusinessesController(
     public async Task<ActionResult<ApiResponse<BusinessDto>>> UpdateBusiness(Guid id, BusinessEditDto dto)
     {
         var userIdResult = userContextService.GetUserId();
+        if (!userIdResult.IsSuccess)
+        {
+            return Unauthorized(ApiResponse<BusinessDto>.Fail(
+                ApiResponseCode.Unauthorized,
+                "User not authenticated"
+            ));
+        }
         var business = await dbContext.Businesses
             .Where(b => b.Id == id && b.UserId == userIdResult.Value)
             .FirstOrDefaultAsync();

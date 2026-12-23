@@ -68,7 +68,10 @@ try
     app.MapControllers();
 
     System.Console.WriteLine("Starting API...");
-    app.Run("http://0.0.0.0:5000");
+    if (app.Environment.IsEnvironment("Testing"))
+        app.Run();
+    else
+        app.Run("http://0.0.0.0:5000");
 }
 catch (Exception ex)
 {
@@ -78,3 +81,5 @@ finally
 {
     Log.CloseAndFlush();
 }
+
+public partial class Program { }

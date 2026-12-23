@@ -65,7 +65,7 @@ public class InvoicesController(
     public async Task<ActionResult<ApiResponse<InvoiceListDto>>> GetBusinessInvoices(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
-        if (userIdResult == null)
+        if (!userIdResult.IsSuccess)
         {
             return Unauthorized(ApiResponse<InvoiceListDto>.Fail(
                 ApiResponseCode.Unauthorized,
@@ -104,7 +104,7 @@ public class InvoicesController(
     public async Task<ActionResult<ApiResponse<InvoiceDetailDto>>> GetInvoiceById(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
-        if (userIdResult == null)
+        if (!userIdResult.IsSuccess)
         {
             return Unauthorized(ApiResponse<InvoiceDetailDto>.Fail(
                 ApiResponseCode.Unauthorized,
@@ -136,7 +136,7 @@ public class InvoicesController(
     public async Task<ActionResult<ApiResponse<InvoiceDetailDto>>> CreateInvoice([FromBody] InvoiceEditDto dto)
     {
         var userIdResult = userContextService.GetUserId();
-        if (userIdResult == null)
+        if (!userIdResult.IsSuccess)
         {
             return Unauthorized(ApiResponse<InvoiceDetailDto>.Fail(
                 ApiResponseCode.Unauthorized,
@@ -201,7 +201,7 @@ public class InvoicesController(
     public async Task<ActionResult<ApiResponse<InvoiceDetailDto>>> UpdateInvoice(Guid id, [FromBody] InvoiceEditDto dto)
     {
         var userIdResult = userContextService.GetUserId();
-        if (userIdResult == null)
+        if (!userIdResult.IsSuccess)
         {
             return Unauthorized(ApiResponse<InvoiceDetailDto>.Fail(
                 ApiResponseCode.Unauthorized,
@@ -273,7 +273,7 @@ public class InvoicesController(
     public async Task<ActionResult<ApiResponse<EmptyDto>>> DeleteInvoice(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
-        if (userIdResult == null)
+        if (!userIdResult.IsSuccess)
         {
             return Unauthorized(ApiResponse<EmptyDto>.Fail(
                 ApiResponseCode.Unauthorized,
@@ -303,7 +303,7 @@ public class InvoicesController(
     public async Task<ActionResult<ApiResponse<InvoiceDetailDto>>> DuplicateInvoice(Guid id)
     {
         var userIdResult = userContextService.GetUserId();
-        if (userIdResult == null)
+        if (!userIdResult.IsSuccess)
         {
             return Unauthorized(ApiResponse<InvoiceDetailDto>.Fail(
                 ApiResponseCode.Unauthorized,
@@ -341,7 +341,7 @@ public class InvoicesController(
             Discounts = invoice.Discounts.Select(i => new InvoiceDiscount { Amount = i.Amount, Description = i.Description, Type = i.Type }).ToList(),
             InvoiceDate = invoice.InvoiceDate,
             InvoiceNumber = invoice.InvoiceNumber + "_COPY",
-            Items = invoice.Items.Select(i => new InvoiceItem { Description = i.Description, Quantity = i.Quantity, Rate = i.Rate }).ToList(),
+            Items = invoice.Items.Select(i => new InvoiceItem { Description = i.Description, Quantity = i.Quantity, Rate = i.Rate, Order = i.Order }).ToList(),
             ModifiedAtUtc = DateTime.UtcNow,
             PaymentInstructions = invoice.PaymentInstructions,
             PaymentStatus = InvoicePaymentStatus.Unpaid,
@@ -365,7 +365,7 @@ public class InvoicesController(
     public async Task<ActionResult<ApiResponse<InvoiceSummaryDto>>> UpdateInvoiceStatus(Guid id, [FromBody] InvoicePaymentStatus status)
     {
         var userIdResult = userContextService.GetUserId();
-        if (userIdResult == null)
+        if (!userIdResult.IsSuccess)
         {
             return Unauthorized(ApiResponse<InvoiceDetailDto>.Fail(
                 ApiResponseCode.Unauthorized,

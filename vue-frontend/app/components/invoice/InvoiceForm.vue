@@ -685,25 +685,25 @@ async function deleteInvoice() {
                     </p>
                 </div>
 
-                <UFieldGroup v-if="editMode" class="w-full" orientation="vertical">
-                    <UButton type="submit" block :disabled="isSubmitting" :loading="isSubmitting">
+                <div v-if="editMode" class="flex flex-col gap-2 lg:flex-row lg:justify-end lg:gap-3">
+                    <UButton type="submit" block class="lg:order-2 lg:w-auto" :disabled="isSubmitting" :loading="isSubmitting">
                         <UIcon v-if="!isSubmitting" name="i-lucide-save" />
                         Save
                     </UButton>
-                    <UButton type="button" block color="neutral" variant="outline" @click="cancelEdit">
+                    <UButton type="button" block class="lg:order-1 lg:w-auto" color="neutral" variant="outline" @click="cancelEdit">
                         <UIcon name="i-lucide-undo" /> Cancel Edit
                     </UButton>
-                </UFieldGroup>
-                <UFieldGroup v-else class="w-full" orientation="vertical">
-                    <UButton type="button" block :disabled="isDownloading" :loading="isDownloading"
+                </div>
+                <div v-else class="flex flex-col gap-2 lg:flex-row lg:justify-end lg:gap-3">
+                    <UButton type="button" block class="lg:order-2 lg:w-auto" :disabled="isDownloading" :loading="isDownloading"
                         @click="downloadInvoice">
                         <UIcon v-if="!isDownloading" name="i-lucide-download" />
                         {{ isDownloading ? 'Downloading…' : 'Download' }}
                     </UButton>
-                    <UButton type="button" block color="neutral" variant="outline" @click="editMode = true">
+                    <UButton type="button" block class="lg:order-1 lg:w-auto" color="neutral" variant="outline" @click="editMode = true">
                         <UIcon name="i-lucide-pencil" /> Edit
                     </UButton>
-                </UFieldGroup>
+                </div>
             </div>
         </UCard>
     </UForm>

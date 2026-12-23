@@ -3,6 +3,7 @@ import { renderSuspended } from "@nuxt/test-utils/runtime";
 import { screen, waitFor, within } from "@testing-library/vue";
 import userEvent from "@testing-library/user-event";
 import InvoiceForm from "~/components/invoice/InvoiceForm.vue";
+import type { BusinessDto, InvoiceEditDto } from "~/api-client";
 import { businessOne } from "../fixtures/businesses";
 import { customerOne } from "../fixtures/customers";
 import { invoiceOne, newInvoice } from "../fixtures/invoices";
@@ -16,11 +17,14 @@ function renderForm(overrides: {
   return renderSuspended(InvoiceForm, {
     props: {
       invoice: overrides.invoice ?? invoiceOne,
-      businesses: [businessOne],
+      businesses: [businessOne as BusinessDto],
       customers: [customerOne],
-      onSubmit: overrides.onSubmit ?? vi.fn(),
-      generateInvoiceNumber: overrides.generateInvoiceNumber ?? vi.fn().mockResolvedValue("INV-9999"),
-      validateInvoiceNumber: overrides.validateInvoiceNumber ?? vi.fn().mockResolvedValue([true, null]),
+      onSubmit: (overrides.onSubmit ?? vi.fn()) as (invoice: InvoiceEditDto) => unknown,
+      generateInvoiceNumber: (overrides.generateInvoiceNumber ?? vi.fn().mockResolvedValue("INV-9999")) as (date: string) => Promise<string>,
+      validateInvoiceNumber: (overrides.validateInvoiceNumber ?? vi.fn().mockResolvedValue([true, null])) as (
+        invoiceNumber: string,
+        invoiceId?: string | null
+      ) => Promise<[boolean, string | null]>,
     },
   });
 }

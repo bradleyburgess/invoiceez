@@ -1,5 +1,5 @@
 # Stage 1: Build Nuxt
-FROM node:24-alpine AS build
+FROM node:26-alpine AS build
 ARG NUXT_API_BASE_URL
 ENV NUXT_API_BASE_URL=${NUXT_API_BASE_URL:-/}
 WORKDIR /app

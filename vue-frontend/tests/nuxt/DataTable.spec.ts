@@ -2,10 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 import { renderSuspended } from "@nuxt/test-utils/runtime";
 import { screen, waitFor } from "@testing-library/vue";
 import userEvent from "@testing-library/user-event";
+import type { Component } from "vue";
 import DataTable from "~/components/DataTable.vue";
 import { invoiceSummaries } from "../fixtures/invoices";
 import type { InvoiceSummaryDto } from "~/api-client";
 import type { ColumnDef } from "@tanstack/vue-table";
+
+const DataTableComponent = DataTable as unknown as Component;
 
 const columns: ColumnDef<InvoiceSummaryDto>[] = [
   { accessorKey: "invoiceNumber", header: "Invoice #" },
@@ -16,7 +19,7 @@ const columns: ColumnDef<InvoiceSummaryDto>[] = [
 describe("DataTable", () => {
   it("filters rows by global search and restores them when cleared", async () => {
     const user = userEvent.setup();
-    await renderSuspended(DataTable, {
+    await renderSuspended(DataTableComponent, {
       props: {
         columns,
         data: invoiceSummaries,
@@ -39,7 +42,7 @@ describe("DataTable", () => {
   });
 
   it("shows an empty state and respects optional controls", async () => {
-    await renderSuspended(DataTable, {
+    await renderSuspended(DataTableComponent, {
       props: {
         columns,
         data: [],
@@ -57,7 +60,7 @@ describe("DataTable", () => {
   it("invokes the row click handler with the selected row", async () => {
     const user = userEvent.setup();
     const rowClickHandler = vi.fn();
-    await renderSuspended(DataTable, {
+    await renderSuspended(DataTableComponent, {
       props: {
         columns,
         data: invoiceSummaries,
@@ -73,7 +76,7 @@ describe("DataTable", () => {
   });
 
   it("links the New button to the supplied route", async () => {
-    await renderSuspended(DataTable, {
+    await renderSuspended(DataTableComponent, {
       props: {
         columns,
         data: invoiceSummaries,

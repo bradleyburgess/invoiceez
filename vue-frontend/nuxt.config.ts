@@ -14,15 +14,15 @@ export default defineNuxtConfig({
     fallback: "light",
     classSuffix: "",
   },
+  app: {
+    head: {
+      link: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
+    },
+  },
   runtimeConfig: {
     public: {
       apiBaseUrl: process.env.NUXT_API_BASE_URL || "http://localhost:5000",
       appVersion: version,
-    },
-    app: {
-      head: {
-        link: [{ rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
-      },
     },
   },
 });

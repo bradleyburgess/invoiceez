@@ -5,6 +5,30 @@ All notable changes to InvoiceEZ will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026/12/23
+
+### Added
+- Add customer management pages and API endpoints
+- Add account password change flow with session invalidation
+- Make the invoice customer dropdown searchable
+- Add PostgreSQL integration tests and expanded backend test coverage
+- Add frontend UI regression test baseline
+
+### Changed
+- Migrate frontend UI from `shadcn-vue` to Nuxt UI
+- Migrate forms from vee-validate to Nuxt UI and Zod 4
+- Use a two-column desktop layout for the invoice form
+- Update frontend dependencies and Node 26 build
+- Upgrade backend packages and add build guardrails
+
+### Fixed
+- Navigate to the business page after creating a business
+- Separate form submission loading state from page loading
+- Prevent invoice form textareas from being resized
+- Compact invoice form action buttons on desktop
+- Center dashboard button content
+- Show password requirements below the new password input
+
 ## [0.5.0] - 2026/02/20
 ### Added
 - Add drag-and-drop reordering of invoice items

@@ -14,7 +14,6 @@ public static class InvoiceItemMappingExtensions
             Rate = item.Rate,
             InvoiceId = item.InvoiceId,
             Order = item.Order,
-        
         };
 
     public static InvoiceItem MapToEntity(this InvoiceItemEditDto itemDto) =>

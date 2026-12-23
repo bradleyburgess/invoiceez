@@ -13,7 +13,8 @@ public class InvoiceDiscount
     public Invoice? Invoice { get; set; }
 }
 
-public enum InvoiceDiscountType {
+public enum InvoiceDiscountType
+{
     Fixed,
     Percentage,
 }

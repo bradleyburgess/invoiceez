@@ -1,7 +1,7 @@
 version: '3.8'
 services:
   db:
-    image: postgres:14.1-alpine
+    image: postgres:18-alpine
     restart: always
     environment:
       POSTGRES_USER: invoiceez
@@ -10,7 +10,7 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres_invoiceez:/var/lib/postgresql/data
+      - postgres_invoiceez:/var/lib/postgresql
 
 volumes:
   postgres_invoiceez:

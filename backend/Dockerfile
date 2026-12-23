@@ -1,25 +1,27 @@
 # ===== Base image =====
-FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS base
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.25 AS base
 WORKDIR /app
 EXPOSE 5000
 
 # ===== Build image =====
-FROM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-alpine3.25 AS build
 WORKDIR /src
 
-# Copy solution and project files (for better caching)
-COPY Invoiceez.slnx ./
+# Copy solution, build configuration, and project files (for better caching)
+COPY Invoiceez.slnx global.json Directory.Build.props Directory.Packages.props ./
 COPY Api/Api.csproj Api/
+COPY Api/packages.lock.json Api/
 COPY Logic/Logic.csproj Logic/
+COPY Logic/packages.lock.json Logic/
 
 # Restore dependencies
-RUN dotnet restore Invoiceez.slnx
+RUN dotnet restore Api/Api.csproj --locked-mode
 
 # Copy the rest of the source
 COPY . .
 
 # Publish the app
-RUN dotnet publish Invoiceez.slnx -c Release -o /app/publish
+RUN dotnet publish Api/Api.csproj -c Release -o /app/publish --no-restore
 
 # ===== Final image =====
 FROM base AS final

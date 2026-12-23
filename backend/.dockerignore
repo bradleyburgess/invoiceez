@@ -1,10 +1,10 @@
 # Build outputs
-bin/
-obj/
-out/
-*.dll
-*.pdb
-*.log
+**/bin/
+**/obj/
+**/out/
+**/*.dll
+**/*.pdb
+**/*.log
 
 # User secrets & environment
 .env

@@ -1,0 +1,28 @@
+name: Backend
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - ".github/workflows/backend.yml"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: backend/global.json
+      - run: dotnet restore Invoiceez.slnx --locked-mode
+      - run: dotnet build Invoiceez.slnx -c Release --no-restore
+      - run: dotnet test Invoiceez.slnx -c Release --no-build
+      - run: dotnet format Invoiceez.slnx --verify-no-changes --no-restore
+      - run: dotnet list Invoiceez.slnx package --vulnerable --include-transitive

@@ -57,7 +57,12 @@ const businessItems = computed(() => [
     { type: "separator" as const },
     { label: "New Business", value: BLANKUUID },
 ]);
-const customerItems = computed(() => [
+type CustomerSelectItem = {
+    label?: string
+    value?: string
+    type?: "label" | "separator"
+}
+const customerItems = computed<CustomerSelectItem[]>(() => [
     ...(customers.length ? [{ type: "label" as const, label: "Saved Customers" }] : []),
     ...customers.map((customer) => ({ label: makeCustomerDisplayText(customer), value: customer.id! })),
     { type: "separator" as const },
@@ -534,7 +539,8 @@ async function deleteInvoice() {
 
                         <div class="space-y-5 order-6">
                             <UFormField label="Customer" name="customerId">
-                                <USelect v-model="state.customerId" :items="customerItems" :disabled="!editMode"
+                                <USelectMenu v-model="state.customerId" :items="customerItems" value-key="value"
+                                    :search-input="{ placeholder: 'Search customers...' }" :disabled="!editMode"
                                     placeholder="Select a saved customer for the invoice" class="w-full"
                                     @update:model-value="onCustomerChange" />
                             </UFormField>

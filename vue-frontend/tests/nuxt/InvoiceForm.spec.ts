@@ -3,13 +3,14 @@ import { renderSuspended } from "@nuxt/test-utils/runtime";
 import { screen, waitFor, within } from "@testing-library/vue";
 import userEvent from "@testing-library/user-event";
 import InvoiceForm from "~/components/invoice/InvoiceForm.vue";
-import type { BusinessDto, InvoiceEditDto } from "~/api-client";
+import type { BusinessDto, CustomerDto, InvoiceEditDto } from "~/api-client";
 import { businessOne } from "../fixtures/businesses";
-import { customerOne } from "../fixtures/customers";
+import { customerOne, customerTwo } from "../fixtures/customers";
 import { invoiceOne, newInvoice } from "../fixtures/invoices";
 
 function renderForm(overrides: {
   invoice?: typeof invoiceOne;
+  customers?: CustomerDto[];
   onSubmit?: ReturnType<typeof vi.fn>;
   generateInvoiceNumber?: ReturnType<typeof vi.fn>;
   validateInvoiceNumber?: ReturnType<typeof vi.fn>;
@@ -18,7 +19,7 @@ function renderForm(overrides: {
     props: {
       invoice: overrides.invoice ?? invoiceOne,
       businesses: [businessOne as BusinessDto],
-      customers: [customerOne],
+      customers: overrides.customers ?? [customerOne],
       onSubmit: (overrides.onSubmit ?? vi.fn()) as (invoice: InvoiceEditDto) => unknown,
       generateInvoiceNumber: (overrides.generateInvoiceNumber ?? vi.fn().mockResolvedValue("INV-9999")) as (date: string) => Promise<string>,
       validateInvoiceNumber: (overrides.validateInvoiceNumber ?? vi.fn().mockResolvedValue([true, null])) as (
@@ -127,5 +128,23 @@ describe("InvoiceForm", () => {
     await renderForm({ invoice: newInvoice as typeof invoiceOne });
     expect(screen.getByRole("button", { name: "Save Invoice" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Discard Invoice" })).toBeInTheDocument();
+  });
+
+  it("searches for a customer in the customer dropdown", async () => {
+    const user = userEvent.setup();
+    await renderForm({ customers: [customerOne, customerTwo] });
+
+    await user.click(screen.getByRole("button", { name: "Edit Invoice" }));
+    await user.click(screen.getByRole("button", { name: "Customer" }));
+
+    const search = await screen.findByPlaceholderText("Search customers...");
+    await user.type(search, "Bob");
+
+    const option = await screen.findByRole("option", { name: /Bob Buyer/ });
+    expect(screen.queryByRole("option", { name: /Alice Customer/ })).not.toBeInTheDocument();
+
+    await user.click(option);
+    await waitFor(() => expect(screen.getByLabelText("Customer Name")).toHaveValue("Bob Buyer"));
+    expect(screen.getByLabelText("Customer Email")).toHaveValue("bob@example.test");
   });
 });

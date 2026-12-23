@@ -47,12 +47,12 @@ l.setIdle();
                     <p v-else>You do not have any businesses yet.</p>
                     <template #footer>
                         <UFieldGroup class="w-full">
-                            <UButton v-if="numBusinesses > 0" color="neutral" variant="outline" class="flex-1"
+                            <UButton v-if="numBusinesses > 0" color="neutral" variant="outline" class="flex-1 justify-center"
                                 to="/businesses">
                                 <UIcon name="i-lucide-clipboard-list" />
                                 Manage Businesses
                             </UButton>
-                            <UButton color="neutral" variant="outline" class="flex-1" to="/businesses/new">
+                            <UButton color="neutral" variant="outline" class="flex-1 justify-center" to="/businesses/new">
                                 <UIcon name="i-lucide-plus" />
                                 Add Business
                             </UButton>
@@ -79,12 +79,12 @@ l.setIdle();
                     <p v-else>You do not have any invoices yet.</p>
                     <template #footer>
                         <UFieldGroup class="w-full">
-                            <UButton v-if="numInvoices > 0" color="neutral" variant="outline" class="flex-1"
+                            <UButton v-if="numInvoices > 0" color="neutral" variant="outline" class="flex-1 justify-center"
                                 to="/invoices">
                                 <UIcon name="i-lucide-clipboard-list" />
                                 Manage Invoices
                             </UButton>
-                            <UButton color="neutral" variant="outline" class="flex-1" to="/invoices/new">
+                            <UButton color="neutral" variant="outline" class="flex-1 justify-center" to="/invoices/new">
                                 <UIcon name="i-lucide-plus" />
                                 Add Invoice
                             </UButton>

@@ -1,5 +1,5 @@
 # ===== Base image =====
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.25 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-alpine3.25 AS base
 WORKDIR /app
 EXPOSE 5000
 

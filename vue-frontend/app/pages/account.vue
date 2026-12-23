@@ -90,7 +90,7 @@ async function onSubmit(event: { data: z.infer<typeof formSchema> }) {
                         placeholder="Enter your current password" class="w-full" />
                 </UFormField>
                 <UFormField label="New Password" name="newPassword"
-                    hint="At least 12 characters, including uppercase, lowercase, number, and special character">
+                    help="At least 12 characters, including uppercase, lowercase, number, and special character">
                     <UInput v-model="state.newPassword" type="password" autocomplete="new-password"
                         placeholder="Enter your new password" class="w-full" />
                 </UFormField>
